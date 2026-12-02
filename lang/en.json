@@ -609,5 +609,13 @@
     "Cart dikosongkan.": "Cart cleared.",
     "Nombor order hanya boleh mengandungi nombor.": "Order number can only contain digits.",
     "Status (dashboard)": "Status (dashboard)",
-    "Klik nombor untuk lihat senarai pesanan dengan status tersebut.": "Click a number to see the orders with that status."
+    "Klik nombor untuk lihat senarai pesanan dengan status tersebut.": "Click a number to see the orders with that status.",
+    "Makluman Penting": "Important Notice",
+    "Untuk order melalui link ini anda perlu isi form booking dahulu dan dapatkan nombor order.": "To order through this link, please fill in the booking form first and get your order number.",
+    "Makanan akan disediakan 5–10 minit sebelum waktu yang ditetapkan bagi memastikan kualiti makanan terjaga, supaya pelanggan datang dan boleh terus makan.": "Food is prepared 5–10 minutes before your booked time to keep it fresh, so you can eat as soon as you arrive.",
+    "Jika pelanggan datang lewat dan makanan/minuman menjadi sejuk, pihak kedai tidak bertanggungjawab dan tiada penggantian. Namun, makanan boleh dipanaskan semula atas permintaan (bergantung kepada jenis hidangan).": "If you arrive late and the food/drinks turn cold, the shop is not responsible and there is no replacement. Food can be reheated on request (depending on the dish).",
+    "Harga yang dipaparkan belum termasuk dengan SST :rate%": "Prices shown do not include :rate% SST",
+    "Buat booking dahulu": "Make a booking first",
+    "Teruskan": "Continue",
+    "Harga yang dipaparkan sudah termasuk SST :rate%": "Prices shown already include :rate% SST"
 }

@@ -16,6 +16,8 @@
     'actionWhatsapp' => $form->action_whatsapp,
     'actionOnline' => $form->onlinePaymentEnabled(),
     'welcome' => $form->welcome_popup,
+    // Notis makluman penting: setiap kali landing page Booking meja dibuka
+    'bookingNotice' => (bool) $form->purpose_booking,
     'urls' => [
         'quote' => route('form.quote', $form->slug),
         'slots' => route('form.slots', $form->slug),
@@ -338,6 +340,26 @@
         </template>
     </div>
 
+    @if ($form->purpose_booking)
+        @php $sst = rtrim(rtrim((string) $form->sst_rate, '0'), '.'); @endphp
+        <div class="sf-modal-back" x-show="showNotice" x-transition.opacity x-cloak>
+            <div class="card sf-modal sf-stack sf-bnotice" role="dialog" aria-modal="true" aria-labelledby="sf-notice-h">
+                <h2 id="sf-notice-h" style="font-size:19px;font-weight:800">📌 {{ __('Makluman Penting') }}</h2>
+                <ul>
+                    <li>{{ __('Untuk order melalui link ini anda perlu isi form booking dahulu dan dapatkan nombor order.') }}</li>
+                    <li>{{ __('Makanan akan disediakan 5–10 minit sebelum waktu yang ditetapkan bagi memastikan kualiti makanan terjaga, supaya pelanggan datang dan boleh terus makan.') }}</li>
+                    <li>{{ __('Jika pelanggan datang lewat dan makanan/minuman menjadi sejuk, pihak kedai tidak bertanggungjawab dan tiada penggantian. Namun, makanan boleh dipanaskan semula atas permintaan (bergantung kepada jenis hidangan).') }}</li>
+                    {{-- Ikut tetapan "Harga paparan sudah termasuk SST" landing page --}}
+                    <li>{{ $form->prices_include_sst ? __('Harga yang dipaparkan sudah termasuk SST :rate%', ['rate' => $sst]) : __('Harga yang dipaparkan belum termasuk dengan SST :rate%', ['rate' => $sst]) }}</li>
+                </ul>
+                <div class="sf-bnotice-actions">
+                    <a class="btn sec" href="{{ \App\Models\OrderForm::BOOKING_URL }}" rel="noopener">{{ __('Buat booking dahulu') }}</a>
+                    <button class="btn" type="button" @click="closeNotice()">{{ __('Teruskan') }}</button>
+                </div>
+            </div>
+        </div>
+    @endif
+
     <div class="sf-modal-back" x-show="showWelcome" x-transition.opacity @click.self="closeWelcome()">
         <div class="card sf-modal sf-stack" role="dialog" aria-modal="true">
             <h2 style="font-size:19px;font-weight:800">{{ __('Selamat datang') }}</h2>
@@ -368,7 +390,7 @@ function pmwShop(cfg) {
         step: 'menu', purpose: null, cart: [], open: {},
         d: { name: '', order_no: '', phone: '', email: '', remember: false, outlet_id: '', date: '', time: '', guests: 2, fulfillment: '', address: '', notes: '' },
         err: {}, quote: null, slots: [], slotsReason: '', slotsLoading: false,
-        submitting: false, showWelcome: false, toast: '', outletNote: '', _qTimer: null, picker: null, q: '', searchOpen: false,
+        submitting: false, showWelcome: false, toast: '', outletNote: '', _qTimer: null, picker: null, q: '', searchOpen: false, showNotice: false,
 
         init() {
             // Cart lama (satu variant_id) ditukar ke format add-on (senarai pilihan)
@@ -386,7 +408,9 @@ function pmwShop(cfg) {
             if (this.outlets.length === 1) this.d.outlet_id = this.outlets[0].id;
             this.$watch('cart', v => store.set('pmw_cart_' + this.slug, v));
             this.$watch('d.guests', () => { if (this.d.time && !this.slotFits(this.d.time)) this.d.time = ''; });
-            if (this.welcome && !store.get('pmw_welcome_' + this.slug)) this.showWelcome = true;
+            // Notis Booking meja keluar setiap kali page dibuka; popup selamat datang selepasnya
+            if (this.bookingNotice) this.showNotice = true;
+            else this.maybeWelcome();
         },
 
         get today() { return ymd(nowKL()); },
@@ -616,6 +640,8 @@ function pmwShop(cfg) {
             try { await navigator.clipboard.writeText(data.url); this.flash(@js(__('Pautan disalin'))); } catch (e) { prompt(@js(__('Salin pautan ini:')), data.url); }
         },
         closeWelcome() { this.showWelcome = false; store.set('pmw_welcome_' + this.slug, true); },
+        maybeWelcome() { if (this.welcome && !store.get('pmw_welcome_' + this.slug)) this.showWelcome = true; },
+        closeNotice() { this.showNotice = false; this.maybeWelcome(); },
         flash(m) { this.toast = m; clearTimeout(this._t); this._t = setTimeout(() => this.toast = '', 1800); },
     };
 }
