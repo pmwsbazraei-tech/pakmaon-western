@@ -98,7 +98,7 @@
         <div style="margin-top:14px">
             @forelse ($order->items as $i)
                 <div class="sf-line">
-                    <div><div class="nm">{{ $i->quantity }} × {{ $i->product_name }}</div>@if ($i->variant_name)<div class="mt">{{ $i->variant_name }}</div>@endif</div>
+                    <div><div class="nm">{{ $i->quantity }} × {{ $i->product_name }}</div>@if ($i->variant_name)<div class="mt">{{ $i->variant_name }}</div>@endif @if ($i->note)<div class="mt">📝 {{ $i->note }}</div>@endif</div>
                     <div class="sf-price" style="text-align:right">@sen($i->line_total_cents)</div>
                 </div>
             @empty

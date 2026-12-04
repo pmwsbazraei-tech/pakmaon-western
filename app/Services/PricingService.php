@@ -45,7 +45,13 @@ class PricingService
                 $opts = [(int) $line['variant_id']];
             }
             $key = $pid.':'.implode(',', $opts);
-            $merged[$key] = ['product_id' => $pid, 'options' => $opts, 'quantity' => ($merged[$key]['quantity'] ?? 0) + $qty];
+            // Nota pelanggan (cth. "kurang manis"): satu baris ruang, maksimum 150 aksara
+            $note = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($line['note'] ?? ''))), 0, 150);
+            $notes = array_values(array_unique(array_filter([$merged[$key]['note'] ?? '', $note])));
+            $merged[$key] = [
+                'product_id' => $pid, 'options' => $opts, 'quantity' => ($merged[$key]['quantity'] ?? 0) + $qty,
+                'note' => mb_substr(implode('; ', $notes), 0, 150),
+            ];
         }
 
         $products = Product::with('activeVariants.variant.group')->whereIn('id', array_column($merged, 'product_id'))->get()->keyBy('id');
@@ -131,6 +137,7 @@ class PricingService
                 ])->all(),
                 'product_name' => $product->name,
                 'variant_name' => $optionNames !== '' ? $optionNames : null,
+                'note' => $line['note'] !== '' ? $line['note'] : null,
                 'sku' => $product->sku,
                 'unit_price_cents' => $unit,
                 'quantity' => $qty,

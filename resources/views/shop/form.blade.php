@@ -170,6 +170,7 @@
                         <div class="nm" x-text="l.name"></div><div class="mt" x-show="l.variant" x-text="l.variant"></div>
                         {{-- Harga seunit × kuantiti --}}
                         <div class="mt sf-calc" x-text="rm(l.price) + ' × ' + l.qty"></div>
+                        <div class="mt sf-note-show" x-show="l.note && !l.noteOpen">📝 <span x-text="l.note"></span></div>
                     </div>
                     <div class="sf-price" style="text-align:right" x-text="rm(l.price * l.qty)"></div>
                     <div class="act">
@@ -178,7 +179,17 @@
                             <b x-text="l.qty"></b>
                             <button type="button" class="sf-qbtn" @click="inc(l)" aria-label="{{ __('Tambah') }}">+</button>
                         </div>
-                        <button type="button" class="sf-linkdel" @click="remove(l.key)">{{ __('Buang') }}</button>
+                        <div style="display:flex;gap:8px">
+                            <button type="button" class="sf-notebtn" @click="toggleNote(l)" :aria-expanded="!!l.noteOpen"
+                                    x-text="l.note ? @js(__('Edit nota')) : @js(__('+ Nota'))"></button>
+                            <button type="button" class="sf-linkdel" @click="remove(l.key)">{{ __('Buang') }}</button>
+                        </div>
+                    </div>
+                    {{-- Nota pelanggan untuk item ini (cth. kurang manis); dihantar sekali dalam WhatsApp --}}
+                    <div class="sf-note" x-show="l.noteOpen" x-cloak>
+                        <input type="text" :id="'note-' + l.key" x-model="l.note" maxlength="150"
+                               placeholder="{{ __('Contoh: kurang manis, tiada bawang') }}" aria-label="{{ __('Nota untuk item ini') }}"
+                               @keydown.enter.prevent="closeNote(l)" @blur="closeNote(l)">
                     </div>
                 </div>
             </template>
@@ -396,7 +407,7 @@ function pmwShop(cfg) {
             // Cart lama (satu variant_id) ditukar ke format add-on (senarai pilihan)
             this.cart = (store.get('pmw_cart_' + this.slug) || []).map(l => {
                 const options = l.options || (l.variant_id ? [l.variant_id] : []);
-                return { ...l, options, key: this.key(l.product_id, options) };
+                return { ...l, options, key: this.key(l.product_id, options), note: l.note || '', noteOpen: false };
             });
             const saved = store.get('pmw_details');
             if (saved) Object.assign(this.d, saved, { remember: true });
@@ -630,7 +641,12 @@ function pmwShop(cfg) {
                 this.err = { _general: @js(__('Sambungan terputus. Sila cuba lagi; pesanan anda tidak akan berganda.')) };
             } finally { this.submitting = false; }
         },
-        items() { return this.cart.map(l => ({ product_id: l.product_id, options: l.options || [], quantity: l.qty })); },
+        items() { return this.cart.map(l => ({ product_id: l.product_id, options: l.options || [], quantity: l.qty, note: (l.note || '').trim() || null })); },
+        toggleNote(l) {
+            l.noteOpen = !l.noteOpen;
+            if (l.noteOpen) this.$nextTick(() => document.getElementById('note-' + l.key)?.focus());
+        },
+        closeNote(l) { l.note = (l.note || '').replace(/\s+/g, ' ').trim(); l.noteOpen = false; },
         post(url, body) {
             return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf() }, body: JSON.stringify(body) });
         },

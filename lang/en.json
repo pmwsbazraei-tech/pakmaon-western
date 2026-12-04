@@ -617,5 +617,9 @@
     "Harga yang dipaparkan belum termasuk dengan SST :rate%": "Prices shown do not include :rate% SST",
     "Buat booking dahulu": "Make a booking first",
     "Teruskan": "Continue",
-    "Harga yang dipaparkan sudah termasuk SST :rate%": "Prices shown already include :rate% SST"
+    "Harga yang dipaparkan sudah termasuk SST :rate%": "Prices shown already include :rate% SST",
+    "+ Nota": "+ Note",
+    "Edit nota": "Edit note",
+    "Contoh: kurang manis, tiada bawang": "e.g. less sweet, no onion",
+    "Nota untuk item ini": "Note for this item"
 }

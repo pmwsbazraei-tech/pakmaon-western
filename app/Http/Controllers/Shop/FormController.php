@@ -130,6 +130,7 @@ class FormController extends Controller
             'items.*.options' => ['nullable', 'array', 'max:30'],
             'items.*.options.*' => ['integer'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],
+            'items.*.note' => ['nullable', 'string', 'max:150'],
         ], [
             'phone_normalized.required' => __('Nombor telefon tidak sah. Contoh: 012-345 6789.'),
             'order_no.required' => __('Sila isi nombor order.'),
@@ -205,7 +206,7 @@ class FormController extends Controller
     {
         return [
             'lines' => collect($q['lines'])->map(fn ($l) => [
-                'product_id' => $l['product_id'], 'options' => $l['option_ids'], 'quantity' => $l['quantity'],
+                'product_id' => $l['product_id'], 'options' => $l['option_ids'], 'quantity' => $l['quantity'], 'note' => $l['note'],
                 'name' => $l['product_name'], 'variant' => $l['variant_name'],
                 'unit' => Money::format($l['unit_price_cents']), 'total' => Money::format($l['line_total_cents']),
             ]),

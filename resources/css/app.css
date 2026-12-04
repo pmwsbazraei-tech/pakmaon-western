@@ -502,3 +502,9 @@ a.dash-link:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.0
 .sf-bnotice ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;line-height:1.45}
 .sf-bnotice-actions{display:flex;gap:10px;flex-wrap:wrap}
 .sf-bnotice-actions .btn{flex:1 1 160px;text-align:center;justify-content:center}
+/* Nota item dalam cart pelanggan */
+.sf-notebtn{background:none;border:1.5px solid var(--line2);border-radius:8px;padding:6px 12px;color:var(--txt);font:600 14px var(--font-body);cursor:pointer}
+.sf-notebtn:hover{border-color:var(--txt)}
+.sf-note{grid-column:1/-1}
+.sf-note input{width:100%;font-size:16px}
+.sf-line .sf-note-show{color:var(--txt);font-style:italic;margin-top:2px;overflow-wrap:anywhere}

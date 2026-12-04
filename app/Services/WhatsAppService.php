@@ -12,7 +12,8 @@ class WhatsAppService
     {
         $order->loadMissing('items', 'outlet', 'form');
 
-        $items = $order->items->map(fn ($i) => "- {$i->quantity} x {$i->product_name}".($i->variant_name ? " ({$i->variant_name})" : '').' = '.Money::format($i->line_total_cents))->implode("\n");
+        // Contoh: "- 1 x Matcha Green Tea Frappe (kurang manis) = RM13.90"; tanpa nota, tiada kurungan nota
+        $items = $order->items->map(fn ($i) => "- {$i->quantity} x {$i->product_name}".($i->variant_name ? " ({$i->variant_name})" : '').($i->note ? " ({$i->note})" : '').' = '.Money::format($i->line_total_cents))->implode("\n");
 
         $paymentLine = $order->isPaid()
             ? 'Status bayaran: Dibayar'
