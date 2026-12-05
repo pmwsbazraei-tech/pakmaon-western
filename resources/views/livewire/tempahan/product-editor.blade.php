@@ -139,6 +139,8 @@
         </div>
 
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            {{-- Kembali ke senarai Produk & Stok (penjuru kiri bawah) --}}
+            <a class="btn sec" href="{{ route('tempahan.products') }}" wire:navigate>← {{ __('Kembali') }}</a>
             <button class="btn" type="submit" wire:loading.attr="disabled">{{ __('Simpan produk') }}</button>
             @if ($product)
                 <a class="btn sec" href="{{ route('tempahan.products.create') }}" wire:navigate>+ {{ __('Cipta produk baharu') }}</a>
