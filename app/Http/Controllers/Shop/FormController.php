@@ -59,6 +59,7 @@ class FormController extends Controller
             'name' => $p->name,
             'description' => $p->description,
             'image' => $p->image_url,
+            'images' => $p->images(),
             'has_variants' => $p->has_variants && $p->activeVariants->isNotEmpty(),
             // Harga asas produk; harga add-on ditambah di atasnya
             'price' => $p->effectivePrice() ?? 0,

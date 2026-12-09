@@ -13,9 +13,18 @@ class Product extends Model
     /** Gambar yang dimuat naik disimpan sebagai /media/products/{fail}, dihidang oleh laluan product.image. */
     public const UPLOAD_PREFIX = '/media/products/';
 
+    /** Jumlah gambar maksimum bagi satu produk (gambar utama + gambar tambahan). */
+    public const MAX_IMAGES = 7;
+
     protected $guarded = ['id'];
 
-    protected $casts = ['has_variants' => 'boolean', 'is_hidden' => 'boolean'];
+    protected $casts = ['has_variants' => 'boolean', 'is_hidden' => 'boolean', 'gallery' => 'array'];
+
+    /** Semua gambar produk mengikut susunan: gambar utama dahulu, kemudian gambar tambahan. */
+    public function images(): array
+    {
+        return array_values(array_filter([$this->image_url, ...($this->gallery ?? [])]));
+    }
 
     public function category(): BelongsTo
     {

@@ -20,7 +20,8 @@
             </div>
             <div style="margin-top:12px"><label>{{ __('Penerangan') }}</label><textarea wire:model="p.description" rows="2"></textarea></div>
             <div style="margin-top:12px">
-                <label>{{ __('Gambar produk') }}</label>
+                <label>{{ __('Gambar produk') }} <span class="hint" style="font-weight:400;margin:0">({{ __(':count / :max gambar', ['count' => $this->imageCount(), 'max' => \App\Models\Product::MAX_IMAGES]) }})</span></label>
+                <div class="hint" style="margin:0 0 6px">{{ __('Gambar utama') }}</div>
                 @php $preview = $photo && method_exists($photo, 'temporaryUrl') && ! $errors->has('photo') ? $photo->temporaryUrl() : ($p['image_url'] ?: null); @endphp
                 <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
                     <div style="display:flex;flex-direction:column;align-items:center;gap:6px;flex-shrink:0">
@@ -83,6 +84,45 @@
                     <input wire:model.blur="p.image_url" placeholder="https://" style="margin-top:6px">
                 </details>
                 @error('p.image_url')<div class="auth-error">{{ $message }}</div>@enderror
+
+                {{-- Gambar tambahan: jumlah keseluruhan (utama + tambahan) maksimum 7 --}}
+                <div class="hint" style="margin:14px 0 6px">{{ __('Gambar tambahan') }}</div>
+                <div class="pe-gallery">
+                    @foreach ($gallery as $i => $url)
+                        <div class="pe-thumb" wire:key="gal-{{ md5($url) }}">
+                            <img src="{{ $url }}" alt="">
+                            <button type="button" class="pe-thumb-x" wire:click="removeGalleryImage({{ $i }})" title="{{ __('Buang gambar') }}" aria-label="{{ __('Buang gambar') }}">&times;</button>
+                        </div>
+                    @endforeach
+                    @foreach ($galleryUploads as $i => $upload)
+                        @if (method_exists($upload, 'temporaryUrl') && ! $errors->has('galleryUploads.'.$i))
+                            <div class="pe-thumb pe-thumb-new" wire:key="galup-{{ $i }}-{{ $upload->getFilename() }}">
+                                <img src="{{ $upload->temporaryUrl() }}" alt="">
+                                <span class="pe-thumb-tag">{{ __('Baharu') }}</span>
+                                <button type="button" class="pe-thumb-x" wire:click="removeGalleryUpload({{ $i }})" title="{{ __('Buang gambar') }}" aria-label="{{ __('Buang gambar') }}">&times;</button>
+                            </div>
+                        @endif
+                    @endforeach
+                    @if ($this->imageSlotsLeft() > 0)
+                        <label class="pe-thumb pe-thumb-add" x-data="{ busy: false }"
+                               x-on:livewire-upload-start="busy = true" x-on:livewire-upload-finish="busy = false"
+                               x-on:livewire-upload-error="busy = false" x-on:livewire-upload-cancel="busy = false">
+                            <input type="file" multiple accept="image/jpeg,image/png,image/webp" wire:model="galleryBatch" x-bind:disabled="busy" style="display:none">
+                            <span x-show="!busy">+<br><small>{{ __('Tambah') }}</small></span>
+                            <span x-show="busy" x-cloak><small>{{ __('Memuat naik…') }}</small></span>
+                        </label>
+                    @endif
+                </div>
+                <p class="hint" style="margin:6px 0 0">
+                    @if ($this->imageSlotsLeft() > 0)
+                        {{ __('Boleh pilih beberapa gambar sekaligus. Baki :count slot lagi (maksimum :max gambar termasuk gambar utama).', ['count' => $this->imageSlotsLeft(), 'max' => \App\Models\Product::MAX_IMAGES]) }}
+                    @else
+                        {{ __('Had :max gambar dicapai. Buang gambar untuk tambah yang lain.', ['max' => \App\Models\Product::MAX_IMAGES]) }}
+                    @endif
+                </p>
+                @error('galleryUploads')<div class="auth-error">{{ $message }}</div>@enderror
+                @error('galleryBatch.*')<div class="auth-error">{{ $message }}</div>@enderror
+                @error('gallery.*')<div class="auth-error">{{ $message }}</div>@enderror
             </div>
             <div style="margin-top:12px">
                 <label class="chk"><input type="checkbox" wire:model="p.is_hidden"> {{ __('Sembunyikan produk') }}</label>

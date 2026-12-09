@@ -624,5 +624,14 @@
     "Nota untuk item ini": "Note for this item",
     "Kembali": "Back",
     "Besarkan gambar": "Enlarge photo",
-    "Tutup gambar": "Close photo"
+    "Tutup gambar": "Close photo",
+    ":count / :max gambar": ":count / :max photos",
+    "Gambar utama": "Main photo",
+    "Gambar tambahan": "More photos",
+    "Boleh pilih beberapa gambar sekaligus. Baki :count slot lagi (maksimum :max gambar termasuk gambar utama).": "You can pick several photos at once. :count slot(s) left (maximum :max photos including the main photo).",
+    "Had :max gambar dicapai. Buang gambar untuk tambah yang lain.": "The :max photo limit is reached. Remove a photo to add another.",
+    "Maksimum :max gambar bagi setiap produk. :count gambar tidak ditambah.": "Maximum :max photos per product. :count photo(s) were not added.",
+    "Maksimum :max gambar bagi setiap produk. Buang :count gambar dahulu.": "Maximum :max photos per product. Remove :count photo(s) first.",
+    "Gambar sebelumnya": "Previous photo",
+    "Gambar seterusnya": "Next photo"
 }

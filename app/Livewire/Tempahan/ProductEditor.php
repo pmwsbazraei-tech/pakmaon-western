@@ -27,6 +27,12 @@ class ProductEditor extends Component
     /** Gambar produk yang dimuat naik (disimpan ke storage, dipapar di halaman pelanggan). */
     public $photo = null;
 
+    /** Gambar tambahan yang sudah disimpan (URL /media/products/... atau URL luar). */
+    public array $gallery = [];
+
+    /** Gambar tambahan baharu yang dimuat naik (belum disimpan). */
+    public $galleryUploads = [];
+
     public ?Product $product = null;
 
     public array $p = [];
@@ -52,6 +58,8 @@ class ProductEditor extends Component
             'stock' => $m->stock !== null ? (string) $m->stock : '',
             'is_hidden' => (bool) $m->is_hidden,
         ];
+        $this->gallery = array_values($m->gallery ?? []);
+        $this->galleryUploads = [];
         // Variant group yang ditick
         $this->groupIds = $this->product
             ? $this->product->variantGroups()->where('is_active', true)->pluck('variant_groups.id')->map(fn ($i) => (string) $i)->all()
@@ -85,6 +93,63 @@ class ProductEditor extends Component
         $this->validateOnly('photo', ['photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240']], [], ['photo' => __('gambar')]);
     }
 
+    /** Bilangan gambar semasa (utama + tambahan, termasuk yang belum disimpan). */
+    public function imageCount(): int
+    {
+        $main = ($this->photo || $this->p['image_url'] !== '') ? 1 : 0;
+
+        return $main + count($this->gallery) + count($this->galleryUploads);
+    }
+
+    /** Baki slot gambar yang masih boleh ditambah. */
+    public function imageSlotsLeft(): int
+    {
+        return max(0, Product::MAX_IMAGES - $this->imageCount());
+    }
+
+    /** Gambar yang baru dipilih (boleh beberapa sekaligus); dipindah ke $galleryUploads selepas disahkan. */
+    public $galleryBatch = [];
+
+    public function updatedGalleryBatch(): void
+    {
+        $batch = array_values(array_filter((array) $this->galleryBatch));
+        $this->validate(
+            ['galleryBatch.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240']],
+            [], ['galleryBatch.*' => __('gambar')],
+        );
+        $this->galleryBatch = [];
+        // Gambar melebihi had 7 tidak ditambah
+        $take = min(count($batch), $this->imageSlotsLeft());
+        $this->galleryUploads = [...$this->galleryUploads, ...array_slice($batch, 0, $take)];
+        if ($take < count($batch)) {
+            $this->addError('galleryUploads', __('Maksimum :max gambar bagi setiap produk. :count gambar tidak ditambah.', ['max' => Product::MAX_IMAGES, 'count' => count($batch) - $take]));
+        }
+    }
+
+    /** Buang gambar tambahan yang sudah disimpan (fail dipadam bila produk disimpan). */
+    public function removeGalleryImage(int $index): void
+    {
+        unset($this->gallery[$index]);
+        $this->gallery = array_values($this->gallery);
+    }
+
+    /** Buang gambar tambahan yang baru dimuat naik (belum disimpan). */
+    public function removeGalleryUpload(int $index): void
+    {
+        unset($this->galleryUploads[$index]);
+        $this->galleryUploads = array_values($this->galleryUploads);
+    }
+
+    /** Padam fail gambar yang dimuat naik (URL luar diabaikan). */
+    private function deleteUploadedImages(array $urls): void
+    {
+        foreach ($urls as $url) {
+            if ($url && str_starts_with($url, Product::UPLOAD_PREFIX)) {
+                Storage::disk('public')->delete('products/'.basename($url));
+            }
+        }
+    }
+
     /**
      * Padam produk secara kekal. Rekod pesanan lama kekal (nama & harga produk disimpan pada item pesanan).
      */
@@ -93,12 +158,10 @@ class ProductEditor extends Component
         abort_unless($this->product, 404);
         $product = Product::where('user_id', $this->shopOwner()->id)->findOrFail($this->product->id);
         $name = $product->name;
-        $image = $product->image_url;
+        $images = $product->images();
 
         DB::transaction(fn () => $product->delete());
-        if ($image && str_starts_with($image, Product::UPLOAD_PREFIX)) {
-            Storage::disk('public')->delete('products/'.basename($image));
-        }
+        $this->deleteUploadedImages($images);
 
         session()->flash('toast', __('Produk ":name" dipadam.', ['name' => $name]));
 
@@ -185,6 +248,12 @@ class ProductEditor extends Component
                 }
             }],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'galleryUploads.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'gallery.*' => ['string', 'max:500', function ($attr, $value, $fail) {
+                if (! str_starts_with($value, Product::UPLOAD_PREFIX) && ! filter_var($value, FILTER_VALIDATE_URL)) {
+                    $fail(__('URL gambar tidak sah.'));
+                }
+            }],
             'p.price' => ['nullable', 'numeric', 'min:0'],
             'p.promo_price' => ['nullable', 'numeric', 'min:0'],
             'p.stock' => ['nullable', 'integer', 'min:0'],
@@ -198,6 +267,16 @@ class ProductEditor extends Component
         if ($this->p['price'] === '' || $this->p['price'] === null) {
             return $this->addError('p.price', __('Isi harga produk. Letak 0 jika harga ikut pilihan variant.'));
         }
+        if ($this->imageCount() > Product::MAX_IMAGES) {
+            return $this->addError('galleryUploads', __('Maksimum :max gambar bagi setiap produk. Buang :count gambar dahulu.', ['max' => Product::MAX_IMAGES, 'count' => $this->imageCount() - Product::MAX_IMAGES]));
+        }
+
+        // Gambar tambahan baharu disimpan ke storage
+        $oldGallery = $this->product?->gallery ?? [];
+        foreach ($this->galleryUploads as $upload) {
+            $this->gallery[] = Product::UPLOAD_PREFIX.basename($upload->store('products', 'public'));
+        }
+        $this->galleryUploads = [];
 
         // Gambar dimuat naik menggantikan URL gambar
         $oldImage = $this->product?->image_url;
@@ -222,6 +301,10 @@ class ProductEditor extends Component
             }
             $this->rotation = 0;
         }
+        // Gambar utama dibuang tetapi ada gambar tambahan: gambar tambahan pertama jadi gambar utama
+        if (trim((string) $this->p['image_url']) === '' && $this->gallery !== []) {
+            $this->p['image_url'] = array_shift($this->gallery);
+        }
 
         $product = DB::transaction(function () use ($owner, $groupIds, $hasVariants) {
             $categoryId = $this->p['product_category_id'] ?: null;
@@ -238,6 +321,7 @@ class ProductEditor extends Component
             $product->fill([
                 'name' => $this->p['name'], 'sku' => $nul($this->p['sku']), 'product_category_id' => $categoryId,
                 'menu_id' => $nul($this->p['menu_id']), 'description' => $nul($this->p['description']), 'image_url' => $nul($this->p['image_url']),
+                'gallery' => $this->gallery !== [] ? array_values($this->gallery) : null,
                 'has_variants' => $hasVariants,
                 'price_cents' => Money::toCents($this->p['price']) ?? 0,
                 'promo_price_cents' => Money::toCents($this->p['promo_price']),
@@ -279,6 +363,8 @@ class ProductEditor extends Component
         if ($oldImage && $oldImage !== $product->image_url && str_starts_with($oldImage, Product::UPLOAD_PREFIX)) {
             Storage::disk('public')->delete('products/'.basename($oldImage));
         }
+        // Padam fail gambar tambahan yang telah dibuang
+        $this->deleteUploadedImages(array_diff($oldGallery, $product->images()));
 
         if (! $this->product) {
             return $this->redirectRoute('tempahan.products.edit', $product, navigate: true);

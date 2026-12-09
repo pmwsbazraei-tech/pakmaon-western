@@ -101,7 +101,8 @@
                             <div class="sf-img">
                                 <template x-if="p.image"><img :src="p.image" :alt="p.name" loading="lazy"></template>
                                 {{-- Butang zoom: buka gambar produk dalam saiz besar --}}
-                                <template x-if="p.image"><button type="button" class="sf-zoombtn" @click="zoom = { src: p.image, name: p.name }" :aria-label="@js(__('Besarkan gambar')) + ' ' + p.name" title="{{ __('Besarkan gambar') }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></template>
+                                <template x-if="p.image"><button type="button" class="sf-zoombtn" @click="openZoom(p)" :aria-label="@js(__('Besarkan gambar')) + ' ' + p.name" title="{{ __('Besarkan gambar') }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></template>
+                                <template x-if="p.image && (p.images || []).length > 1"><span class="sf-zoomcount" x-text="'1/' + p.images.length" aria-hidden="true"></span></template>
                                 <template x-if="!p.image"><span x-text="initials(p.name)" aria-hidden="true"></span></template>
                             </div>
                             <div>
@@ -309,12 +310,30 @@
 
     {{-- Pemilih add-on (variant group) --}}
     {{-- Paparan gambar produk berskala besar --}}
-    <div class="sf-modal-back sf-zoom" x-show="zoom" x-transition.opacity @click.self="zoom = null" @keydown.escape.window="zoom = null" x-cloak>
+    <div class="sf-modal-back sf-zoom" x-show="zoom" x-transition.opacity @click.self="zoom = null"
+         @keydown.escape.window="zoom = null" @keydown.arrow-left.window="zoom && zoomStep(-1)" @keydown.arrow-right.window="zoom && zoomStep(1)" x-cloak>
         <template x-if="zoom">
             <figure class="sf-zoom-box" role="dialog" aria-modal="true" :aria-label="zoom.name">
-                <button type="button" class="sf-zoom-close" @click="zoom = null" aria-label="{{ __('Tutup gambar') }}">&times;</button>
-                <img :src="zoom.src" :alt="zoom.name">
-                <figcaption x-text="zoom.name"></figcaption>
+                {{-- Leret kiri/kanan (telefon) atau anak panah untuk tukar gambar --}}
+                <div class="sf-zoom-stage" @touchstart.passive="zoomTouch = $event.touches[0].clientX"
+                     @touchend="zoomTouch !== null && Math.abs($event.changedTouches[0].clientX - zoomTouch) > 40 && zoomStep($event.changedTouches[0].clientX < zoomTouch ? 1 : -1); zoomTouch = null">
+                    <img :src="zoom.images[zoom.i]" :alt="zoom.name">
+                    <button type="button" class="sf-zoom-close" @click="zoom = null" aria-label="{{ __('Tutup gambar') }}">&times;</button>
+                    <template x-if="zoom.images.length > 1">
+                        <div>
+                            <button type="button" class="sf-zoom-nav prev" @click="zoomStep(-1)" aria-label="{{ __('Gambar sebelumnya') }}">&#8249;</button>
+                            <button type="button" class="sf-zoom-nav next" @click="zoomStep(1)" aria-label="{{ __('Gambar seterusnya') }}">&#8250;</button>
+                        </div>
+                    </template>
+                </div>
+                <template x-if="zoom.images.length > 1">
+                    <div class="sf-zoom-dots">
+                        <template x-for="(img, n) in zoom.images" :key="n">
+                            <button type="button" :class="{ on: n === zoom.i }" @click="zoom.i = n" :aria-label="(n + 1) + ' / ' + zoom.images.length"></button>
+                        </template>
+                    </div>
+                </template>
+                <figcaption><span x-text="zoom.name"></span><span x-show="zoom.images.length > 1" x-text="' · ' + (zoom.i + 1) + '/' + zoom.images.length"></span></figcaption>
             </figure>
         </template>
     </div>
@@ -414,7 +433,7 @@ function pmwShop(cfg) {
         step: 'menu', purpose: null, cart: [], open: {},
         d: { name: '', order_no: '', phone: '', email: '', remember: false, outlet_id: '', date: '', time: '', guests: 2, fulfillment: '', address: '', notes: '' },
         err: {}, quote: null, slots: [], slotsReason: '', slotsLoading: false,
-        submitting: false, showWelcome: false, toast: '', outletNote: '', _qTimer: null, picker: null, q: '', searchOpen: false, showNotice: false, zoom: null,
+        submitting: false, showWelcome: false, toast: '', outletNote: '', _qTimer: null, picker: null, q: '', searchOpen: false, showNotice: false, zoom: null, zoomTouch: null,
 
         init() {
             // Cart lama (satu variant_id) ditukar ke format add-on (senarai pilihan)
@@ -670,6 +689,15 @@ function pmwShop(cfg) {
         },
         closeWelcome() { this.showWelcome = false; store.set('pmw_welcome_' + this.slug, true); },
         maybeWelcome() { if (this.welcome && !store.get('pmw_welcome_' + this.slug)) this.showWelcome = true; },
+        /** Buka paparan gambar besar; produk boleh ada sehingga 7 gambar. */
+        openZoom(p) {
+            const images = (p.images && p.images.length) ? p.images : [p.image];
+            this.zoom = { images, i: 0, name: p.name };
+        },
+        zoomStep(d) {
+            const n = this.zoom.images.length;
+            this.zoom.i = (this.zoom.i + d + n) % n;
+        },
         closeNotice() { this.showNotice = false; this.maybeWelcome(); },
         flash(m) { this.toast = m; clearTimeout(this._t); this._t = setTimeout(() => this.toast = '', 1800); },
     };
