@@ -155,7 +155,16 @@
 
         <div style="position:sticky;bottom:0;background:var(--bg);padding:12px 0;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center">
             <button class="btn" type="submit" wire:loading.attr="disabled">{{ __('Simpan') }}</button>
-            @if ($form)<span class="hint" style="margin:0">{{ __('URL awam:') }} {{ $form->publicUrl() }}</span>@endif
+            @if ($errors->any())
+                {{-- Ralat dipapar di bahagian berkaitan (mungkin jauh di atas); ringkasan di sini supaya tidak terlepas pandang --}}
+                <div class="auth-error" style="margin:0" role="alert" wire:key="save-err-{{ microtime(true) }}"
+                     x-data x-init="$nextTick(() => document.querySelector('form .auth-error:not([role=alert])')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))">
+                    <b>{{ __('Belum disimpan.') }}</b> {{ $errors->first() }}
+                    @if ($errors->count() > 1) {{ __('(+:count ralat lain)', ['count' => $errors->count() - 1]) }} @endif
+                </div>
+            @elseif ($form)
+                <span class="hint" style="margin:0">{{ __('URL awam:') }} {{ $form->publicUrl() }}</span>
+            @endif
         </div>
     </form>
 </div>

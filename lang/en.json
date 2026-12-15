@@ -633,5 +633,7 @@
     "Maksimum :max gambar bagi setiap produk. :count gambar tidak ditambah.": "Maximum :max photos per product. :count photo(s) were not added.",
     "Maksimum :max gambar bagi setiap produk. Buang :count gambar dahulu.": "Maximum :max photos per product. Remove :count photo(s) first.",
     "Gambar sebelumnya": "Previous photo",
-    "Gambar seterusnya": "Next photo"
+    "Gambar seterusnya": "Next photo",
+    "Belum disimpan.": "Not saved yet.",
+    "(+:count ralat lain)": "(+:count other errors)"
 }
