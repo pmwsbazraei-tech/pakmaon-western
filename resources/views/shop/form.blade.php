@@ -107,7 +107,7 @@
                             </div>
                             <div>
                                 <h3 x-text="p.name"></h3>
-                                <p class="sf-desc" x-show="p.description" x-text="p.description"></p>
+                                <p class="sf-desc" x-show="p.description" x-text="(p.description || '').trim()"></p>
 
                                 {{-- Harga seunit ikut kuantiti, cth. Beli 2: RM8.50/unit --}}
                                 <div class="sf-tiers" x-show="p.tiers.length">

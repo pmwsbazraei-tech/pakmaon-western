@@ -310,7 +310,7 @@ body.sf{display:block;font-size:16px}
 .sf-zoom-close{position:absolute;top:10px;right:10px;z-index:1;width:40px;height:40px;border-radius:50%;border:0;background:#fff;color:#111;font-size:26px;line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.4);display:grid;place-items:center;padding:0}
 .sf-product .btn.sm{min-height:40px;padding:6px 16px;font-size:16px}
 .sf-product h3{font-size:22px;font-weight:700;line-height:1.1;letter-spacing:.01em}
-.sf-desc{color:var(--muted);font-size:14px;margin:4px 0 8px}
+.sf-desc{color:var(--muted);font-size:14px;margin:4px 0 8px;white-space:pre-line}
 .sf-between{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .sf-price{font-family:var(--font-head);font-weight:700;font-size:20px;font-variant-numeric:tabular-nums lining-nums}
 .sf-price s{color:var(--muted);font-weight:500;margin-left:6px;font-size:15px}
