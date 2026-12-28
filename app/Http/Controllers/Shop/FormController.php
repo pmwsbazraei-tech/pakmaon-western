@@ -63,8 +63,8 @@ class FormController extends Controller
             'has_variants' => $p->has_variants && $p->activeVariants->isNotEmpty(),
             // Harga asas produk; harga add-on ditambah di atasnya
             'price' => $p->effectivePrice() ?? 0,
-            // Harga combo (pilihan): beli qty unit = price; saving = jimat setiap set
-            'combo' => $p->comboSaving() > 0 ? ['qty' => $p->combo_qty, 'price' => $p->combo_price_cents, 'saving' => $p->comboSaving()] : null,
+            // Harga seunit ikut kuantiti (pilihan), kuantiti menaik
+            'tiers' => array_map(fn ($t) => ['qty' => $t['qty'], 'price' => $t['price_cents']], $p->activeTiers()),
             'regular_price' => $p->price_cents ?? 0,
             'from_price' => ($p->effectivePrice() ?? 0) + $groups->where('required', true)
                 ->sum(fn ($g) => collect($g['options'])->where('available', true)->min('price') ?? 0),

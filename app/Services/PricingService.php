@@ -147,7 +147,7 @@ class PricingService
             ];
         }
 
-        $priced = $this->applyCombos($priced, $products);
+        $priced = $this->applyTiers($priced, $products);
 
         $subtotal = array_sum(array_column($priced, 'line_total_cents'));
         $discount = 0; // kupon: Fasa 2
@@ -194,25 +194,17 @@ class PricingService
     }
 
     /**
-     * Harga combo: setiap set combo_qty unit produk yang sama dikira pada harga combo; baki unit pada harga biasa.
+     * Harga seunit ikut kuantiti: semua unit produk yang sama guna harga tahap tertinggi yang dicapai.
      * Unit dikira merentas baris (variant berbeza dikira sekali); harga add-on kekal ditambah penuh.
-     * Jimat diagih mengikut unit supaya jumlah semua baris tepat hingga ke sen.
      */
-    private function applyCombos(array $priced, Collection $products): array
+    private function applyTiers(array $priced, Collection $products): array
     {
-        foreach (collect($priced)->groupBy('product_id', true) as $productId => $lines) {
-            $product = $products->get($productId);
-            $sets = ($saving = $product->comboSaving()) > 0 ? intdiv($lines->sum('quantity'), $product->combo_qty) : 0;
-            if ($sets === 0) {
-                continue;
-            }
-            $units = $sets * $product->combo_qty;
-            $seen = 0;
-            foreach ($lines as $i => $line) {
-                $upTo = min($units, $seen + $line['quantity']);
-                $priced[$i]['line_total_cents'] -= intdiv($sets * $saving * $upTo, $units) - intdiv($sets * $saving * $seen, $units);
-                $seen = $upTo;
-            }
+        $totals = collect($priced)->groupBy('product_id')->map->sum('quantity');
+        foreach ($priced as $i => $line) {
+            $product = $products->get($line['product_id']);
+            $unit = $line['unit_price_cents'] - ($product->effectivePrice() ?? 0) + $product->unitPriceFor($totals[$product->id]);
+            $priced[$i]['unit_price_cents'] = $unit;
+            $priced[$i]['line_total_cents'] = $unit * $line['quantity'];
         }
 
         return $priced;

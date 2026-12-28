@@ -18,7 +18,7 @@ class Product extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['has_variants' => 'boolean', 'is_hidden' => 'boolean', 'gallery' => 'array'];
+    protected $casts = ['has_variants' => 'boolean', 'is_hidden' => 'boolean', 'gallery' => 'array', 'price_tiers' => 'array'];
 
     /** Semua gambar produk mengikut susunan: gambar utama dahulu, kemudian gambar tambahan. */
     public function images(): array
@@ -89,14 +89,20 @@ class Product extends Model
         return $this->promo_price_cents ?? $this->price_cents;
     }
 
-    /** Jimat (sen) bagi setiap set combo berbanding harga biasa; 0 = tiada combo yang menguntungkan. */
-    public function comboSaving(): int
+    /** Tahap harga seunit yang sah (lebih murah daripada harga biasa), kuantiti menaik. */
+    public function activeTiers(): array
     {
-        if (! $this->combo_qty || $this->combo_qty < 2 || $this->combo_price_cents === null) {
-            return 0;
-        }
+        return collect($this->price_tiers ?? [])
+            ->filter(fn ($t) => $t['qty'] >= 2 && $t['price_cents'] < ($this->effectivePrice() ?? 0))
+            ->sortBy('qty')->values()->all();
+    }
 
-        return max(0, ($this->effectivePrice() ?? 0) * $this->combo_qty - $this->combo_price_cents);
+    /** Harga seunit bagi kuantiti ini: tahap tertinggi yang dicapai, atau harga biasa. */
+    public function unitPriceFor(int $qty): int
+    {
+        $tier = collect($this->activeTiers())->last(fn ($t) => $qty >= $t['qty']);
+
+        return $tier['price_cents'] ?? $this->effectivePrice() ?? 0;
     }
 
     /** Stok dikira pada produk; add-on (variant) tiada stok sendiri. */

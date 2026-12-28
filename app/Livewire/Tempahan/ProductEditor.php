@@ -39,6 +39,53 @@ class ProductEditor extends Component
 
     public array $groupIds = [];
 
+    /** Harga seunit ikut kuantiti (pilihan): [{qty, price}]. */
+    public array $tiers = [];
+
+    public const MAX_TIERS = 10;
+
+    public function addTier(): void
+    {
+        if (count($this->tiers) < self::MAX_TIERS) {
+            $last = (int) (collect($this->tiers)->max('qty') ?: 1);
+            $this->tiers[] = ['qty' => (string) ($last + 1), 'price' => ''];
+        }
+    }
+
+    public function removeTier(int $index): void
+    {
+        unset($this->tiers[$index]);
+        $this->tiers = array_values($this->tiers);
+        $this->resetErrorBag();
+    }
+
+    /**
+     * Semak & susun tahap harga; baris tanpa harga diabaikan. Pulangkan null jika ada ralat.
+     *
+     * @return array<int, array{qty:int, price_cents:int}>|null
+     */
+    private function cleanTiers(int $basePrice): ?array
+    {
+        $rows = collect($this->tiers)->filter(fn ($t) => (string) $t['price'] !== '')
+            ->map(fn ($t) => ['qty' => (int) $t['qty'], 'price_cents' => Money::toCents($t['price'])])->sortBy('qty');
+        $prev = ['qty' => 1, 'price_cents' => $basePrice];
+        foreach ($rows as $i => $t) {
+            if ($t['qty'] === $prev['qty']) {
+                $this->addError("tiers.$i.qty", __('Kuantiti :qty diisi lebih daripada sekali.', ['qty' => $t['qty']]));
+
+                return null;
+            }
+            if ($t['price_cents'] >= $prev['price_cents']) {
+                $this->addError("tiers.$i.price", __('Harga seunit untuk :qty unit mesti kurang daripada :price.', ['qty' => $t['qty'], 'price' => Money::format($prev['price_cents'])]));
+
+                return null;
+            }
+            $prev = $t;
+        }
+
+        return $rows->values()->all();
+    }
+
     /** Outlet yang menjual produk ini (ditick). Disimpan sebagai senarai outlet yang TIDAK menjual. */
     public array $availableOutlets = [];
 
@@ -55,10 +102,10 @@ class ProductEditor extends Component
             'name' => $m->name ?? '', 'sku' => $m->sku ?? '', 'product_category_id' => (string) ($m->product_category_id ?? ''),
             'new_category' => '', 'description' => $m->description ?? '', 'image_url' => $m->image_url ?? '',
             'menu_id' => (string) ($m->menu_id ?? ''), 'price' => $c($m->price_cents ?? ($m->has_variants ? 0 : null)), 'promo_price' => $c($m->promo_price_cents),
-            'combo_qty' => (string) ($m->combo_qty ?? ''), 'combo_price' => $c($m->combo_price_cents),
             'stock' => $m->stock !== null ? (string) $m->stock : '',
             'is_hidden' => (bool) $m->is_hidden,
         ];
+        $this->tiers = collect($m->price_tiers ?? [])->map(fn ($t) => ['qty' => (string) $t['qty'], 'price' => $c($t['price_cents'])])->all();
         $this->gallery = array_values($m->gallery ?? []);
         $this->galleryUploads = [];
         // Variant group yang ditick
@@ -257,12 +304,13 @@ class ProductEditor extends Component
             }],
             'p.price' => ['nullable', 'numeric', 'min:0'],
             'p.promo_price' => ['nullable', 'numeric', 'min:0'],
-            'p.combo_qty' => ['nullable', 'integer', 'min:2', 'max:999'],
-            'p.combo_price' => ['nullable', 'numeric', 'min:0'],
+            'tiers' => ['array', 'max:'.self::MAX_TIERS],
+            'tiers.*.qty' => ['required_with:tiers.*.price', 'nullable', 'integer', 'min:2', 'max:999'],
+            'tiers.*.price' => ['nullable', 'numeric', 'min:0'],
             'p.stock' => ['nullable', 'integer', 'min:0'],
             'groupIds.*' => [Rule::in($this->library()->pluck('id')->map(fn ($i) => (string) $i)->all())],
             'availableOutlets.*' => [Rule::in($owner->outlets()->pluck('id')->map(fn ($i) => (string) $i)->all())],
-        ], [], ['p.name' => __('nama'), 'p.price' => __('harga'), 'p.combo_qty' => __('kuantiti combo'), 'p.combo_price' => __('harga combo')]);
+        ], [], ['p.name' => __('nama'), 'p.price' => __('harga'), 'tiers.*.qty' => __('kuantiti'), 'tiers.*.price' => __('harga seunit')]);
 
         $groupIds = array_values(array_unique(array_map('intval', $this->groupIds)));
         $hasVariants = $groupIds !== [];
@@ -270,15 +318,9 @@ class ProductEditor extends Component
         if ($this->p['price'] === '' || $this->p['price'] === null) {
             return $this->addError('p.price', __('Isi harga produk. Letak 0 jika harga ikut pilihan variant.'));
         }
-        // Harga combo (pilihan): kuantiti kosong = 2; mesti lebih murah daripada beli berasingan
-        $comboPrice = Money::toCents($this->p['combo_price']);
-        $comboQty = $comboPrice !== null ? (int) ($this->p['combo_qty'] ?: 2) : null;
-        if ($comboPrice === null && (string) $this->p['combo_qty'] !== '') {
-            return $this->addError('p.combo_price', __('Isi harga combo, atau kosongkan kuantiti combo.'));
-        }
-        $normal = (Money::toCents($this->p['promo_price']) ?? Money::toCents($this->p['price']) ?? 0) * ($comboQty ?? 0);
-        if ($comboPrice !== null && $comboPrice >= $normal) {
-            return $this->addError('p.combo_price', __('Harga combo mesti kurang daripada harga biasa :count unit (:price).', ['count' => $comboQty, 'price' => Money::format($normal)]));
+        $tiers = $this->cleanTiers(Money::toCents($this->p['promo_price']) ?? Money::toCents($this->p['price']) ?? 0);
+        if ($tiers === null) {
+            return;
         }
         if ($this->imageCount() > Product::MAX_IMAGES) {
             return $this->addError('galleryUploads', __('Maksimum :max gambar bagi setiap produk. Buang :count gambar dahulu.', ['max' => Product::MAX_IMAGES, 'count' => $this->imageCount() - Product::MAX_IMAGES]));
@@ -319,7 +361,7 @@ class ProductEditor extends Component
             $this->p['image_url'] = array_shift($this->gallery);
         }
 
-        $product = DB::transaction(function () use ($owner, $groupIds, $hasVariants, $comboQty, $comboPrice) {
+        $product = DB::transaction(function () use ($owner, $groupIds, $hasVariants, $tiers) {
             $categoryId = $this->p['product_category_id'] ?: null;
             if (trim($this->p['new_category']) !== '') {
                 $categoryId = ProductCategory::firstOrCreate(
@@ -338,8 +380,7 @@ class ProductEditor extends Component
                 'has_variants' => $hasVariants,
                 'price_cents' => Money::toCents($this->p['price']) ?? 0,
                 'promo_price_cents' => Money::toCents($this->p['promo_price']),
-                'combo_qty' => $comboQty,
-                'combo_price_cents' => $comboPrice,
+                'price_tiers' => $tiers !== [] ? $tiers : null,
                 'stock' => $nul($this->p['stock']),
                 'max_per_order' => null, // had belian dibuang dari sistem
                 'is_hidden' => (bool) $this->p['is_hidden'],

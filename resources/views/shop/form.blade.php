@@ -109,8 +109,12 @@
                                 <h3 x-text="p.name"></h3>
                                 <p class="sf-desc" x-show="p.description" x-text="p.description"></p>
 
-                                {{-- Harga combo, cth. Combo 2 = RM17.00 --}}
-                                <div class="sf-combo" x-show="p.combo" x-text="p.combo ? @js(__('Combo :qty = :price')).replace(':qty', p.combo.qty).replace(':price', rm(p.combo.price) + (p.has_variants && p.groups.some(g => g.required) ? @js(__(' + variant')) : '')) : ''"></div>
+                                {{-- Harga seunit ikut kuantiti, cth. Beli 2: RM8.50/unit --}}
+                                <div class="sf-tiers" x-show="p.tiers.length">
+                                    <template x-for="(t, n) in p.tiers" :key="t.qty">
+                                        <span class="sf-combo" x-text="@js(__('Beli :qty: :price/unit')).replace(':qty', tierQty(p.tiers, n)).replace(':price', rm(t.price))"></span>
+                                    </template>
+                                </div>
 
                                 <template x-if="!p.has_variants">
                                     <div class="sf-between">
@@ -175,8 +179,8 @@
                     <div>
                         <div class="nm" x-text="l.name"></div><div class="mt" x-show="l.variant" x-text="l.variant"></div>
                         {{-- Harga seunit × kuantiti --}}
-                        <div class="mt sf-calc" x-text="rm(l.price) + ' × ' + l.qty"></div>
-                        <div class="sf-combo" x-show="lineSaving(l) > 0" x-text="@js(__('Harga combo · jimat :price')).replace(':price', rm(lineSaving(l)))"></div>
+                        <div class="mt sf-calc" x-text="rm(l.price - unitSaving(l.product_id)) + ' × ' + l.qty"></div>
+                        <div class="sf-combo" x-show="lineSaving(l) > 0" x-text="@js(__('Jimat :price')).replace(':price', rm(lineSaving(l)))"></div>
                         <div class="mt sf-note-show" x-show="l.note && !l.noteOpen">📝 <span x-text="l.note"></span></div>
                     </div>
                     <div class="sf-price" style="text-align:right" x-text="rm(l.price * l.qty - lineSaving(l))"></div>
@@ -511,23 +515,17 @@ function pmwShop(cfg) {
         qtyOf(pid, opts) { const l = this.cart.find(l => l.key === this.key(pid, opts)); return l ? l.qty : 0; },
         qtyOfProduct(pid) { return this.cart.filter(l => l.product_id === pid).reduce((s, l) => s + l.qty, 0); },
 
-        // Harga combo: kiraan sama seperti PricingService::applyCombos (server ialah rujukan akhir)
-        comboOf(pid) { return Object.values(this.catalog).flat().find(p => p.id === pid)?.combo || null; },
-        comboSaving(c, qty) { return c ? Math.floor(qty / c.qty) * c.saving : 0; },
-        lineSaving(l) {
-            const c = this.comboOf(l.product_id);
-            const total = this.comboSaving(c, this.qtyOfProduct(l.product_id));
-            if (!total) return 0;
-            const units = total / c.saving * c.qty;
-            let seen = 0;
-            for (const x of this.cart) {
-                if (x.product_id !== l.product_id) continue;
-                const upTo = Math.min(units, seen + x.qty);
-                if (x.key === l.key) return Math.floor(total * upTo / units) - Math.floor(total * seen / units);
-                seen = upTo;
-            }
-            return 0;
+        // Harga seunit ikut kuantiti: kiraan sama seperti PricingService::applyTiers (server ialah rujukan akhir)
+        tierQty(tiers, n) {
+            const from = tiers[n].qty, next = tiers[n + 1];
+            return !next ? from + '+' : (next.qty - 1 > from ? from + '–' + (next.qty - 1) : from);
         },
+        unitSaving(pid, qty = this.qtyOfProduct(pid)) {
+            const p = Object.values(this.catalog).flat().find(p => p.id === pid);
+            const t = p ? p.tiers.filter(t => qty >= t.qty).pop() : null;
+            return t ? p.price - t.price : 0;
+        },
+        lineSaving(l) { return this.unitSaving(l.product_id) * l.qty; },
 
         add(p, opts, qty = 1) {
             const options = (opts || []).map(o => o.id ?? o);
@@ -569,11 +567,11 @@ function pmwShop(cfg) {
             const ids = Object.values(this.picker.sel).flat();
             return this.picker.p.price + this.picker.p.groups.flatMap(g => g.options).filter(o => ids.includes(o.id)).reduce((s, o) => s + o.price, 0);
         },
-        // Tambahan sebenar pada cart, termasuk combo dengan unit yang sudah ada dalam cart
+        // Tambahan sebenar pada cart, termasuk harga tahap bersama unit yang sudah ada dalam cart
         get pickerTotal() {
             if (!this.picker) return 0;
             const { p, qty } = this.picker, had = this.qtyOfProduct(p.id);
-            return this.pickerUnit * qty - (this.comboSaving(p.combo, had + qty) - this.comboSaving(p.combo, had));
+            return this.pickerUnit * qty - (this.unitSaving(p.id, had + qty) * (had + qty) - this.unitSaving(p.id, had) * had);
         },
         confirmPicker() {
             const pk = this.picker;

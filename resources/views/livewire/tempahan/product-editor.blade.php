@@ -136,12 +136,30 @@
                 <div><label>{{ __('Harga promosi (RM)') }}</label><input type="number" step="0.01" min="0" wire:model="p.promo_price"></div>
                 <div><label>{{ __('Stok') }}</label><input type="number" min="0" wire:model="p.stock" placeholder="{{ __('Kosong = tiada had') }}"></div>
             </div>
-            {{-- Harga combo: pilihan, boleh dibiarkan kosong --}}
-            <div class="row" style="margin-top:12px">
-                <div><label>{{ __('Kuantiti combo (pilihan)') }}</label><input type="number" min="2" step="1" wire:model="p.combo_qty" placeholder="2">@error('p.combo_qty')<div class="auth-error">{{ $message }}</div>@enderror</div>
-                <div><label>{{ __('Harga combo (RM) (pilihan)') }}</label><input type="number" step="0.01" min="0" wire:model="p.combo_price" placeholder="{{ __('Kosong = tiada combo') }}">@error('p.combo_price')<div class="auth-error">{{ $message }}</div>@enderror</div>
+            {{-- Harga seunit ikut kuantiti: pilihan, boleh dibiarkan kosong --}}
+            <div class="pe-tiers">
+                <label style="margin:0">{{ __('Harga seunit ikut kuantiti (pilihan)') }}</label>
+                <p class="hint" style="margin:0">{{ __('Contoh: harga biasa RM10, beli 2 = RM8.50/unit, beli 3 = RM7.50/unit. Tahap terakhir terpakai untuk kuantiti lebih banyak. Biarkan kosong jika tiada.') }}</p>
+                @foreach ($tiers as $i => $t)
+                    <div wire:key="tier-{{ $i }}">
+                        <div class="pe-tier">
+                            <span>{{ __('Beli') }}</span>
+                            <input type="number" min="2" step="1" wire:model="tiers.{{ $i }}.qty" aria-label="{{ __('Kuantiti') }}">
+                            <span>{{ __('unit') }} = RM</span>
+                            <input type="number" min="0" step="0.01" wire:model="tiers.{{ $i }}.price" aria-label="{{ __('Harga seunit (RM)') }}">
+                            <span>/{{ __('unit') }}</span>
+                            <span class="hint" style="margin:0" x-show="$wire.tiers[{{ $i }}]?.price > 0 && $wire.tiers[{{ $i }}]?.qty > 1"
+                                  x-text="'(' + @js(__('jumlah')) + ' RM' + ($wire.tiers[{{ $i }}]?.price * $wire.tiers[{{ $i }}]?.qty).toFixed(2) + ')'"></span>
+                            <button type="button" class="btn danger sm" wire:click="removeTier({{ $i }})">{{ __('Buang') }}</button>
+                        </div>
+                        @error('tiers.'.$i.'.qty')<div class="auth-error">{{ $message }}</div>@enderror
+                        @error('tiers.'.$i.'.price')<div class="auth-error">{{ $message }}</div>@enderror
+                    </div>
+                @endforeach
+                @if (count($tiers) < \App\Livewire\Tempahan\ProductEditor::MAX_TIERS)
+                    <div><button type="button" class="btn sec sm" wire:click="addTier">+ {{ __('Tambah kuantiti') }}</button></div>
+                @endif
             </div>
-            <p class="hint">{{ __('Contoh: harga 1 unit RM10, kuantiti combo 2, harga combo RM17. Beli 2 = RM17, beli 3 = RM27, beli 4 = RM34.') }}</p>
             <p class="hint" x-show="$wire.groupIds.length > 0" x-cloak>{{ __('Harga variant yang dipilih pelanggan ditambah atas harga ini. Letak 0 jika harga ikut pilihan variant sahaja.') }}</p>
         </div>
 
