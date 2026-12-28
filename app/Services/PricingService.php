@@ -7,6 +7,7 @@ use App\Models\Outlet;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Support\Money;
+use Illuminate\Support\Collection;
 
 /**
  * Semua harga dikira di server, dalam sen (MYR). Pelayar hanya hantar ID + kuantiti.
@@ -146,6 +147,8 @@ class PricingService
             ];
         }
 
+        $priced = $this->applyCombos($priced, $products);
+
         $subtotal = array_sum(array_column($priced, 'line_total_cents'));
         $discount = 0; // kupon: Fasa 2
 
@@ -188,5 +191,30 @@ class PricingService
             'errors' => array_values(array_unique($errors)),
             'unavailable' => $unavailable,
         ];
+    }
+
+    /**
+     * Harga combo: setiap set combo_qty unit produk yang sama dikira pada harga combo; baki unit pada harga biasa.
+     * Unit dikira merentas baris (variant berbeza dikira sekali); harga add-on kekal ditambah penuh.
+     * Jimat diagih mengikut unit supaya jumlah semua baris tepat hingga ke sen.
+     */
+    private function applyCombos(array $priced, Collection $products): array
+    {
+        foreach (collect($priced)->groupBy('product_id', true) as $productId => $lines) {
+            $product = $products->get($productId);
+            $sets = ($saving = $product->comboSaving()) > 0 ? intdiv($lines->sum('quantity'), $product->combo_qty) : 0;
+            if ($sets === 0) {
+                continue;
+            }
+            $units = $sets * $product->combo_qty;
+            $seen = 0;
+            foreach ($lines as $i => $line) {
+                $upTo = min($units, $seen + $line['quantity']);
+                $priced[$i]['line_total_cents'] -= intdiv($sets * $saving * $upTo, $units) - intdiv($sets * $saving * $seen, $units);
+                $seen = $upTo;
+            }
+        }
+
+        return $priced;
     }
 }

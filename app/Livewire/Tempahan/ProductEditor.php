@@ -55,6 +55,7 @@ class ProductEditor extends Component
             'name' => $m->name ?? '', 'sku' => $m->sku ?? '', 'product_category_id' => (string) ($m->product_category_id ?? ''),
             'new_category' => '', 'description' => $m->description ?? '', 'image_url' => $m->image_url ?? '',
             'menu_id' => (string) ($m->menu_id ?? ''), 'price' => $c($m->price_cents ?? ($m->has_variants ? 0 : null)), 'promo_price' => $c($m->promo_price_cents),
+            'combo_qty' => (string) ($m->combo_qty ?? ''), 'combo_price' => $c($m->combo_price_cents),
             'stock' => $m->stock !== null ? (string) $m->stock : '',
             'is_hidden' => (bool) $m->is_hidden,
         ];
@@ -256,16 +257,28 @@ class ProductEditor extends Component
             }],
             'p.price' => ['nullable', 'numeric', 'min:0'],
             'p.promo_price' => ['nullable', 'numeric', 'min:0'],
+            'p.combo_qty' => ['nullable', 'integer', 'min:2', 'max:999'],
+            'p.combo_price' => ['nullable', 'numeric', 'min:0'],
             'p.stock' => ['nullable', 'integer', 'min:0'],
             'groupIds.*' => [Rule::in($this->library()->pluck('id')->map(fn ($i) => (string) $i)->all())],
             'availableOutlets.*' => [Rule::in($owner->outlets()->pluck('id')->map(fn ($i) => (string) $i)->all())],
-        ], [], ['p.name' => __('nama'), 'p.price' => __('harga')]);
+        ], [], ['p.name' => __('nama'), 'p.price' => __('harga'), 'p.combo_qty' => __('kuantiti combo'), 'p.combo_price' => __('harga combo')]);
 
         $groupIds = array_values(array_unique(array_map('intval', $this->groupIds)));
         $hasVariants = $groupIds !== [];
         // Harga asas wajib (boleh 0 jika harga datang dari add-on, cth. pilihan ayam)
         if ($this->p['price'] === '' || $this->p['price'] === null) {
             return $this->addError('p.price', __('Isi harga produk. Letak 0 jika harga ikut pilihan variant.'));
+        }
+        // Harga combo (pilihan): kuantiti kosong = 2; mesti lebih murah daripada beli berasingan
+        $comboPrice = Money::toCents($this->p['combo_price']);
+        $comboQty = $comboPrice !== null ? (int) ($this->p['combo_qty'] ?: 2) : null;
+        if ($comboPrice === null && (string) $this->p['combo_qty'] !== '') {
+            return $this->addError('p.combo_price', __('Isi harga combo, atau kosongkan kuantiti combo.'));
+        }
+        $normal = (Money::toCents($this->p['promo_price']) ?? Money::toCents($this->p['price']) ?? 0) * ($comboQty ?? 0);
+        if ($comboPrice !== null && $comboPrice >= $normal) {
+            return $this->addError('p.combo_price', __('Harga combo mesti kurang daripada harga biasa :count unit (:price).', ['count' => $comboQty, 'price' => Money::format($normal)]));
         }
         if ($this->imageCount() > Product::MAX_IMAGES) {
             return $this->addError('galleryUploads', __('Maksimum :max gambar bagi setiap produk. Buang :count gambar dahulu.', ['max' => Product::MAX_IMAGES, 'count' => $this->imageCount() - Product::MAX_IMAGES]));
@@ -306,7 +319,7 @@ class ProductEditor extends Component
             $this->p['image_url'] = array_shift($this->gallery);
         }
 
-        $product = DB::transaction(function () use ($owner, $groupIds, $hasVariants) {
+        $product = DB::transaction(function () use ($owner, $groupIds, $hasVariants, $comboQty, $comboPrice) {
             $categoryId = $this->p['product_category_id'] ?: null;
             if (trim($this->p['new_category']) !== '') {
                 $categoryId = ProductCategory::firstOrCreate(
@@ -325,6 +338,8 @@ class ProductEditor extends Component
                 'has_variants' => $hasVariants,
                 'price_cents' => Money::toCents($this->p['price']) ?? 0,
                 'promo_price_cents' => Money::toCents($this->p['promo_price']),
+                'combo_qty' => $comboQty,
+                'combo_price_cents' => $comboPrice,
                 'stock' => $nul($this->p['stock']),
                 'max_per_order' => null, // had belian dibuang dari sistem
                 'is_hidden' => (bool) $this->p['is_hidden'],

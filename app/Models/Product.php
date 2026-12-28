@@ -89,6 +89,16 @@ class Product extends Model
         return $this->promo_price_cents ?? $this->price_cents;
     }
 
+    /** Jimat (sen) bagi setiap set combo berbanding harga biasa; 0 = tiada combo yang menguntungkan. */
+    public function comboSaving(): int
+    {
+        if (! $this->combo_qty || $this->combo_qty < 2 || $this->combo_price_cents === null) {
+            return 0;
+        }
+
+        return max(0, ($this->effectivePrice() ?? 0) * $this->combo_qty - $this->combo_price_cents);
+    }
+
     /** Stok dikira pada produk; add-on (variant) tiada stok sendiri. */
     public function isSoldOut(): bool
     {

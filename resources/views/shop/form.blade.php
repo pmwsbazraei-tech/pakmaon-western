@@ -109,6 +109,9 @@
                                 <h3 x-text="p.name"></h3>
                                 <p class="sf-desc" x-show="p.description" x-text="p.description"></p>
 
+                                {{-- Harga combo, cth. Combo 2 = RM17.00 --}}
+                                <div class="sf-combo" x-show="p.combo" x-text="p.combo ? @js(__('Combo :qty = :price')).replace(':qty', p.combo.qty).replace(':price', rm(p.combo.price) + (p.has_variants && p.groups.some(g => g.required) ? @js(__(' + variant')) : '')) : ''"></div>
+
                                 <template x-if="!p.has_variants">
                                     <div class="sf-between">
                                         <span class="sf-price"><span x-text="rm(p.price)"></span><s x-show="p.regular_price && p.regular_price > p.price" x-text="rm(p.regular_price)"></s></span>
@@ -173,9 +176,10 @@
                         <div class="nm" x-text="l.name"></div><div class="mt" x-show="l.variant" x-text="l.variant"></div>
                         {{-- Harga seunit × kuantiti --}}
                         <div class="mt sf-calc" x-text="rm(l.price) + ' × ' + l.qty"></div>
+                        <div class="sf-combo" x-show="lineSaving(l) > 0" x-text="@js(__('Harga combo · jimat :price')).replace(':price', rm(lineSaving(l)))"></div>
                         <div class="mt sf-note-show" x-show="l.note && !l.noteOpen">📝 <span x-text="l.note"></span></div>
                     </div>
-                    <div class="sf-price" style="text-align:right" x-text="rm(l.price * l.qty)"></div>
+                    <div class="sf-price" style="text-align:right" x-text="rm(l.price * l.qty - lineSaving(l))"></div>
                     <div class="act">
                         <div class="sf-qty">
                             <button type="button" class="sf-qbtn" @click="decKey(l.key)" aria-label="{{ __('Kurang') }}">−</button>
@@ -377,7 +381,7 @@
                         <b x-text="picker.qty"></b>
                         <button type="button" class="sf-qbtn" @click="picker.qty++" aria-label="{{ __('Tambah') }}">+</button>
                     </div>
-                    <button type="button" class="btn" @click="confirmPicker()" x-text="@js(__('Tambah · :price')).replace(':price', rm(pickerUnit * picker.qty))"></button>
+                    <button type="button" class="btn" @click="confirmPicker()" x-text="@js(__('Tambah · :price')).replace(':price', rm(pickerTotal))"></button>
                 </div>
             </div>
         </template>
@@ -464,7 +468,7 @@ function pmwShop(cfg) {
             return this.outlets.filter(b => this.purpose === 'booking' ? b.booking : (this.d.fulfillment === 'delivery' ? b.delivery : (b.pickup || b.delivery)));
         },
         get count() { return this.cart.reduce((s, l) => s + l.qty, 0); },
-        get estimate() { return this.cart.reduce((s, l) => s + l.price * l.qty, 0); },
+        get estimate() { return this.cart.reduce((s, l) => s + l.price * l.qty - this.lineSaving(l), 0); },
         get canProceedEmpty() { return this.purpose === 'booking' && this.tableOnly; },
         get proceedHint() {
             if (this.actionWhatsapp && this.actionOnline) return @js(__('Seterusnya anda boleh hantar ke WhatsApp cawangan atau Bayar Online.'));
@@ -507,6 +511,24 @@ function pmwShop(cfg) {
         qtyOf(pid, opts) { const l = this.cart.find(l => l.key === this.key(pid, opts)); return l ? l.qty : 0; },
         qtyOfProduct(pid) { return this.cart.filter(l => l.product_id === pid).reduce((s, l) => s + l.qty, 0); },
 
+        // Harga combo: kiraan sama seperti PricingService::applyCombos (server ialah rujukan akhir)
+        comboOf(pid) { return Object.values(this.catalog).flat().find(p => p.id === pid)?.combo || null; },
+        comboSaving(c, qty) { return c ? Math.floor(qty / c.qty) * c.saving : 0; },
+        lineSaving(l) {
+            const c = this.comboOf(l.product_id);
+            const total = this.comboSaving(c, this.qtyOfProduct(l.product_id));
+            if (!total) return 0;
+            const units = total / c.saving * c.qty;
+            let seen = 0;
+            for (const x of this.cart) {
+                if (x.product_id !== l.product_id) continue;
+                const upTo = Math.min(units, seen + x.qty);
+                if (x.key === l.key) return Math.floor(total * upTo / units) - Math.floor(total * seen / units);
+                seen = upTo;
+            }
+            return 0;
+        },
+
         add(p, opts, qty = 1) {
             const options = (opts || []).map(o => o.id ?? o);
             const k = this.key(p.id, options);
@@ -546,6 +568,12 @@ function pmwShop(cfg) {
             if (!this.picker) return 0;
             const ids = Object.values(this.picker.sel).flat();
             return this.picker.p.price + this.picker.p.groups.flatMap(g => g.options).filter(o => ids.includes(o.id)).reduce((s, o) => s + o.price, 0);
+        },
+        // Tambahan sebenar pada cart, termasuk combo dengan unit yang sudah ada dalam cart
+        get pickerTotal() {
+            if (!this.picker) return 0;
+            const { p, qty } = this.picker, had = this.qtyOfProduct(p.id);
+            return this.pickerUnit * qty - (this.comboSaving(p.combo, had + qty) - this.comboSaving(p.combo, had));
         },
         confirmPicker() {
             const pk = this.picker;

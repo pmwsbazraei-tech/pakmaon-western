@@ -136,6 +136,12 @@
                 <div><label>{{ __('Harga promosi (RM)') }}</label><input type="number" step="0.01" min="0" wire:model="p.promo_price"></div>
                 <div><label>{{ __('Stok') }}</label><input type="number" min="0" wire:model="p.stock" placeholder="{{ __('Kosong = tiada had') }}"></div>
             </div>
+            {{-- Harga combo: pilihan, boleh dibiarkan kosong --}}
+            <div class="row" style="margin-top:12px">
+                <div><label>{{ __('Kuantiti combo (pilihan)') }}</label><input type="number" min="2" step="1" wire:model="p.combo_qty" placeholder="2">@error('p.combo_qty')<div class="auth-error">{{ $message }}</div>@enderror</div>
+                <div><label>{{ __('Harga combo (RM) (pilihan)') }}</label><input type="number" step="0.01" min="0" wire:model="p.combo_price" placeholder="{{ __('Kosong = tiada combo') }}">@error('p.combo_price')<div class="auth-error">{{ $message }}</div>@enderror</div>
+            </div>
+            <p class="hint">{{ __('Contoh: harga 1 unit RM10, kuantiti combo 2, harga combo RM17. Beli 2 = RM17, beli 3 = RM27, beli 4 = RM34.') }}</p>
             <p class="hint" x-show="$wire.groupIds.length > 0" x-cloak>{{ __('Harga variant yang dipilih pelanggan ditambah atas harga ini. Letak 0 jika harga ikut pilihan variant sahaja.') }}</p>
         </div>
 

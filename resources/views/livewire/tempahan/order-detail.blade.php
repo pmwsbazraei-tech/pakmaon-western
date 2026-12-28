@@ -43,7 +43,8 @@
                         <tbody>
                             @forelse ($order->items as $i)
                                 <tr><td>{{ $i->product_name }}@if ($i->variant_name)<div class="hint" style="margin:0">{{ $i->variant_name }} @if ($i->sku)· {{ $i->sku }}@endif</div>@endif
-                                    @if ($i->note)<div class="hint" style="margin:0;color:var(--accent2)">📝 {{ $i->note }}</div>@endif</td>
+                                    @if ($i->note)<div class="hint" style="margin:0;color:var(--accent2)">📝 {{ $i->note }}</div>@endif
+                                    @if ($i->line_total_cents < $i->unit_price_cents * $i->quantity)<div class="hint" style="margin:0">{{ __('Harga combo') }}</div>@endif</td>
                                     <td class="num">@sen($i->unit_price_cents)</td><td class="num">{{ $i->quantity }}</td><td class="num">@sen($i->line_total_cents)</td></tr>
                             @empty
                                 <tr><td colspan="4" class="empty">{{ __('Booking meja sahaja.') }}</td></tr>
