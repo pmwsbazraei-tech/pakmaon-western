@@ -139,20 +139,23 @@
             {{-- Harga seunit ikut kuantiti: pilihan, boleh dibiarkan kosong --}}
             <div class="pe-tiers">
                 <label style="margin:0">{{ __('Harga seunit ikut kuantiti (pilihan)') }}</label>
-                <p class="hint" style="margin:0">{{ __('Contoh: harga biasa RM10, beli 2 = RM8.50/unit, beli 3 = RM7.50/unit. Tahap terakhir terpakai untuk kuantiti lebih banyak. Biarkan kosong jika tiada.') }}</p>
+                <p class="hint" style="margin:0">{{ __('Contoh: 2 hingga 3 = RM9.50/unit, 4 hingga 6 = RM9.00/unit, 7 ke atas = RM7.50/unit. Kosongkan "hingga" pada baris terakhir supaya harganya terpakai untuk semua kuantiti selepas itu.') }}</p>
                 @foreach ($tiers as $i => $t)
                     <div wire:key="tier-{{ $i }}">
                         <div class="pe-tier">
                             <span>{{ __('Beli') }}</span>
                             <input type="number" min="2" step="1" wire:model="tiers.{{ $i }}.qty" aria-label="{{ __('Kuantiti') }}">
+                            <span>{{ __('hingga') }}</span>
+                            <input type="number" min="2" step="1" wire:model="tiers.{{ $i }}.to" placeholder="{{ __('ke atas') }}" aria-label="{{ __('hingga') }}">
                             <span>{{ __('unit') }} = RM</span>
                             <input type="number" min="0" step="0.01" wire:model="tiers.{{ $i }}.price" aria-label="{{ __('Harga seunit (RM)') }}">
                             <span>/{{ __('unit') }}</span>
                             <span class="hint" style="margin:0" x-show="$wire.tiers[{{ $i }}]?.price > 0 && $wire.tiers[{{ $i }}]?.qty > 1"
-                                  x-text="'(' + @js(__('jumlah')) + ' RM' + ($wire.tiers[{{ $i }}]?.price * $wire.tiers[{{ $i }}]?.qty).toFixed(2) + ')'"></span>
+                                  x-text="'(' + $wire.tiers[{{ $i }}]?.qty + ' ' + @js(__('unit')) + ' = RM' + ($wire.tiers[{{ $i }}]?.price * $wire.tiers[{{ $i }}]?.qty).toFixed(2) + ')'"></span>
                             <button type="button" class="btn danger sm" wire:click="removeTier({{ $i }})">{{ __('Buang') }}</button>
                         </div>
                         @error('tiers.'.$i.'.qty')<div class="auth-error">{{ $message }}</div>@enderror
+                        @error('tiers.'.$i.'.to')<div class="auth-error">{{ $message }}</div>@enderror
                         @error('tiers.'.$i.'.price')<div class="auth-error">{{ $message }}</div>@enderror
                     </div>
                 @endforeach

@@ -355,7 +355,7 @@ body.sf{display:block;font-size:16px}
 .sf-tiers{display:flex;flex-wrap:wrap;gap:0 6px}
 .pe-tiers{display:grid;gap:8px;margin-top:14px}
 .pe-tier{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.pe-tier input{width:96px}
+.pe-tier input{width:80px;padding-inline:9px}
 .sf-combo{width:fit-content;margin:4px 0;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700}
 .sf-line .sf-calc{font-variant-numeric:tabular-nums;margin-top:2px}
 .sf-stack>*+*{margin-top:12px}

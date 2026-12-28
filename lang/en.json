@@ -638,10 +638,8 @@
     "(+:count ralat lain)": "(+:count other errors)",
     "Harga combo": "Combo price",
     "Harga seunit ikut kuantiti (pilihan)": "Unit price by quantity (optional)",
-    "Contoh: harga biasa RM10, beli 2 = RM8.50/unit, beli 3 = RM7.50/unit. Tahap terakhir terpakai untuk kuantiti lebih banyak. Biarkan kosong jika tiada.": "Example: normal price RM10, buy 2 = RM8.50/unit, buy 3 = RM7.50/unit. The last tier also applies to larger quantities. Leave empty if not needed.",
     "Beli": "Buy",
     "unit": "unit",
-    "jumlah": "total",
     "Kuantiti": "Quantity",
     "kuantiti": "quantity",
     "harga seunit": "unit price",
@@ -650,5 +648,12 @@
     "Kuantiti :qty diisi lebih daripada sekali.": "Quantity :qty is entered more than once.",
     "Harga seunit untuk :qty unit mesti kurang daripada :price.": "The unit price for :qty units must be lower than :price.",
     "Beli :qty: :price/unit": "Buy :qty: :price/unit",
-    "Jimat :price": "Save :price"
+    "Jimat :price": "Save :price",
+    "Contoh: 2 hingga 3 = RM9.50/unit, 4 hingga 6 = RM9.00/unit, 7 ke atas = RM7.50/unit. Kosongkan \"hingga\" pada baris terakhir supaya harganya terpakai untuk semua kuantiti selepas itu.": "Example: 2 to 3 = RM9.50/unit, 4 to 6 = RM9.00/unit, 7 and above = RM7.50/unit. Leave \"to\" empty on the last row so its price applies to every larger quantity.",
+    "ke atas": "and above",
+    "Isi harga seunit untuk baris ini.": "Enter the unit price for this row.",
+    "\"Hingga\" mesti sama atau lebih besar daripada :qty.": "\"To\" must be :qty or more.",
+    "Kuantiti :qty belum ada harga. Mulakan baris ini dari :qty.": "Quantity :qty has no price yet. Start this row from :qty.",
+    "Julat ini bertindih dengan baris yang bermula dari :qty.": "This range overlaps the row starting from :qty.",
+    "Kosongkan \"hingga\" pada baris terakhir (terpakai untuk :qty unit ke atas), atau tambah baris seterusnya.": "Leave \"to\" empty on the last row (it applies to :qty units and above), or add another row."
 }

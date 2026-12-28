@@ -39,7 +39,7 @@ class ProductEditor extends Component
 
     public array $groupIds = [];
 
-    /** Harga seunit ikut kuantiti (pilihan): [{qty, price}]. */
+    /** Harga seunit ikut kuantiti (pilihan): [{qty, to, price}]. "to" kosong = hingga baris seterusnya / ke atas. */
     public array $tiers = [];
 
     public const MAX_TIERS = 10;
@@ -47,8 +47,8 @@ class ProductEditor extends Component
     public function addTier(): void
     {
         if (count($this->tiers) < self::MAX_TIERS) {
-            $last = (int) (collect($this->tiers)->max('qty') ?: 1);
-            $this->tiers[] = ['qty' => (string) ($last + 1), 'price' => ''];
+            $last = (int) (collect($this->tiers)->map(fn ($t) => max((int) $t['qty'], (int) ($t['to'] ?? 0)))->max() ?: 1);
+            $this->tiers[] = ['qty' => (string) ($last + 1), 'to' => '', 'price' => ''];
         }
     }
 
@@ -60,30 +60,49 @@ class ProductEditor extends Component
     }
 
     /**
-     * Semak & susun tahap harga; baris tanpa harga diabaikan. Pulangkan null jika ada ralat.
+     * Semak & susun julat harga; baris tanpa harga dan tanpa "hingga" diabaikan. Pulangkan null jika ada ralat.
+     * Julat mesti bersambung dan baris terakhir terbuka (ke atas), jadi hanya kuantiti mula perlu disimpan.
+     * Hujung julat boleh sama dengan mula baris seterusnya (cth. 4–7 dan 7): baris seterusnya diguna untuk 7.
      *
      * @return array<int, array{qty:int, price_cents:int}>|null
      */
     private function cleanTiers(int $basePrice): ?array
     {
-        $rows = collect($this->tiers)->filter(fn ($t) => (string) $t['price'] !== '')
-            ->map(fn ($t) => ['qty' => (int) $t['qty'], 'price_cents' => Money::toCents($t['price'])])->sortBy('qty');
-        $prev = ['qty' => 1, 'price_cents' => $basePrice];
-        foreach ($rows as $i => $t) {
-            if ($t['qty'] === $prev['qty']) {
-                $this->addError("tiers.$i.qty", __('Kuantiti :qty diisi lebih daripada sekali.', ['qty' => $t['qty']]));
+        $rows = collect($this->tiers)->filter(fn ($t) => (string) $t['price'] !== '' || (string) ($t['to'] ?? '') !== '')
+            ->map(fn ($t) => ['qty' => (int) $t['qty'], 'to' => (int) ($t['to'] ?? 0), 'price_cents' => Money::toCents($t['price'])])->sortBy('qty');
+        $fail = function (string $key, string $message) {
+            $this->addError($key, $message);
 
-                return null;
+            return null;
+        };
+        $prev = ['qty' => 1, 'to' => 0, 'price_cents' => $basePrice];
+        $prevKey = null;
+        foreach ($rows as $i => $t) {
+            if ($t['price_cents'] === null) {
+                return $fail("tiers.$i.price", __('Isi harga seunit untuk baris ini.'));
+            }
+            if ($t['qty'] === $prev['qty']) {
+                return $fail("tiers.$i.qty", __('Kuantiti :qty diisi lebih daripada sekali.', ['qty' => $t['qty']]));
+            }
+            if ($t['to'] && $t['to'] < $t['qty']) {
+                return $fail("tiers.$i.to", __('"Hingga" mesti sama atau lebih besar daripada :qty.', ['qty' => $t['qty']]));
+            }
+            if ($prev['to'] && $t['qty'] > $prev['to'] + 1) {
+                return $fail("tiers.$i.qty", __('Kuantiti :qty belum ada harga. Mulakan baris ini dari :qty.', ['qty' => $prev['to'] + 1]));
+            }
+            if ($prev['to'] > $t['qty']) {
+                return $fail("tiers.$prevKey.to", __('Julat ini bertindih dengan baris yang bermula dari :qty.', ['qty' => $t['qty']]));
             }
             if ($t['price_cents'] >= $prev['price_cents']) {
-                $this->addError("tiers.$i.price", __('Harga seunit untuk :qty unit mesti kurang daripada :price.', ['qty' => $t['qty'], 'price' => Money::format($prev['price_cents'])]));
-
-                return null;
+                return $fail("tiers.$i.price", __('Harga seunit untuk :qty unit mesti kurang daripada :price.', ['qty' => $t['qty'], 'price' => Money::format($prev['price_cents'])]));
             }
-            $prev = $t;
+            [$prev, $prevKey] = [$t, $i];
+        }
+        if ($prev['to']) {
+            return $fail("tiers.$prevKey.to", __('Kosongkan "hingga" pada baris terakhir (terpakai untuk :qty unit ke atas), atau tambah baris seterusnya.', ['qty' => $prev['qty']]));
         }
 
-        return $rows->values()->all();
+        return $rows->map(fn ($t) => ['qty' => $t['qty'], 'price_cents' => $t['price_cents']])->values()->all();
     }
 
     /** Outlet yang menjual produk ini (ditick). Disimpan sebagai senarai outlet yang TIDAK menjual. */
@@ -105,7 +124,11 @@ class ProductEditor extends Component
             'stock' => $m->stock !== null ? (string) $m->stock : '',
             'is_hidden' => (bool) $m->is_hidden,
         ];
-        $this->tiers = collect($m->price_tiers ?? [])->map(fn ($t) => ['qty' => (string) $t['qty'], 'price' => $c($t['price_cents'])])->all();
+        // "Hingga" diisi dari mula baris seterusnya; baris terakhir kosong (ke atas)
+        $saved = $m->price_tiers ?? [];
+        $this->tiers = collect($saved)->map(fn ($t, $i) => [
+            'qty' => (string) $t['qty'], 'to' => isset($saved[$i + 1]) ? (string) ($saved[$i + 1]['qty'] - 1) : '', 'price' => $c($t['price_cents']),
+        ])->all();
         $this->gallery = array_values($m->gallery ?? []);
         $this->galleryUploads = [];
         // Variant group yang ditick
@@ -305,12 +328,13 @@ class ProductEditor extends Component
             'p.price' => ['nullable', 'numeric', 'min:0'],
             'p.promo_price' => ['nullable', 'numeric', 'min:0'],
             'tiers' => ['array', 'max:'.self::MAX_TIERS],
-            'tiers.*.qty' => ['required_with:tiers.*.price', 'nullable', 'integer', 'min:2', 'max:999'],
+            'tiers.*.qty' => ['required_with:tiers.*.price,tiers.*.to', 'nullable', 'integer', 'min:2', 'max:999'],
+            'tiers.*.to' => ['nullable', 'integer', 'min:2', 'max:999'],
             'tiers.*.price' => ['nullable', 'numeric', 'min:0'],
             'p.stock' => ['nullable', 'integer', 'min:0'],
             'groupIds.*' => [Rule::in($this->library()->pluck('id')->map(fn ($i) => (string) $i)->all())],
             'availableOutlets.*' => [Rule::in($owner->outlets()->pluck('id')->map(fn ($i) => (string) $i)->all())],
-        ], [], ['p.name' => __('nama'), 'p.price' => __('harga'), 'tiers.*.qty' => __('kuantiti'), 'tiers.*.price' => __('harga seunit')]);
+        ], [], ['p.name' => __('nama'), 'p.price' => __('harga'), 'tiers.*.qty' => __('kuantiti'), 'tiers.*.to' => __('hingga'), 'tiers.*.price' => __('harga seunit')]);
 
         $groupIds = array_values(array_unique(array_map('intval', $this->groupIds)));
         $hasVariants = $groupIds !== [];
