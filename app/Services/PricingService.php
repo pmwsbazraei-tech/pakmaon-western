@@ -28,6 +28,7 @@ class PricingService
         $errors = [];
         $unavailable = [];
         $priced = [];
+        $used = []; // unit setiap produk yang sudah dikira, merentas variant
 
         $allowedIds = $form->products()->pluck('products.id')->all();
         $outletUnavailable = $outlet ? $outlet->unavailableProductIds() : [];
@@ -124,10 +125,16 @@ class PricingService
 
                 continue;
             }
-            if ($stock !== null && $qty > $stock) {
-                $errors[] = __(':item: hanya :count lagi dalam stok.', ['item' => $label, 'count' => $stock]);
-                $qty = $stock;
+            // Variant berbeza bagi produk yang sama berkongsi stok yang sama
+            $left = $stock !== null ? $stock - ($used[$product->id] ?? 0) : null;
+            if ($left !== null && $qty > $left) {
+                $errors[] = __(':item: hanya :count lagi dalam stok.', ['item' => $product->name, 'count' => $stock]);
+                $qty = $left;
+                if ($qty <= 0) {
+                    continue;
+                }
             }
+            $used[$product->id] = ($used[$product->id] ?? 0) + $qty;
             $priced[] = [
                 'product_id' => $product->id,
                 // Stok dikira pada produk; variant tiada stok sendiri

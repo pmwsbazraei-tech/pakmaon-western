@@ -125,11 +125,13 @@
                                             <div class="sf-qty" x-show="qtyOf(p.id, []) > 0">
                                                 <button type="button" class="sf-qbtn" @click="decKey(key(p.id, []))" :aria-label="@js(__('Kurang :name')).replace(':name', p.name)">−</button>
                                                 <b x-text="qtyOf(p.id, [])"></b>
-                                                <button type="button" class="sf-qbtn" @click="add(p, [])" :aria-label="@js(__('Tambah :name')).replace(':name', p.name)">+</button>
+                                                <button type="button" class="sf-qbtn" @click="add(p, [])" :disabled="left(p.id) <= 0" :aria-label="@js(__('Tambah :name')).replace(':name', p.name)">+</button>
                                             </div>
                                         </div>
                                     </div>
                                 </template>
+
+                                <div class="sf-stockmax" x-show="!p.sold_out && left(p.id) <= 0" x-text="@js(__('Maksimum :count unit (baki stok)')).replace(':count', stockOf(p.id))"></div>
 
                                 {{-- Produk dengan add-on: buka pemilih --}}
                                 <template x-if="p.has_variants">
@@ -139,7 +141,7 @@
                                         <span x-show="p.sold_out" class="sf-soldout">{{ __('Habis') }}</span>
                                         <div x-show="!p.sold_out" style="display:flex;align-items:center;gap:8px">
                                             <span x-show="qtyOfProduct(p.id) > 0" class="chip" x-text="@js(__(':count dalam cart')).replace(':count', qtyOfProduct(p.id))"></span>
-                                            <button type="button" class="btn sm" @click="openPicker(p)">{{ __('Pilih') }}</button>
+                                            <button type="button" class="btn sm" @click="openPicker(p)" :disabled="left(p.id) <= 0">{{ __('Pilih') }}</button>
                                         </div>
                                     </div>
                                 </template>
@@ -181,6 +183,7 @@
                         {{-- Harga seunit × kuantiti --}}
                         <div class="mt sf-calc" x-text="rm(l.price - unitSaving(l.product_id)) + ' × ' + l.qty"></div>
                         <div class="sf-combo" x-show="lineSaving(l) > 0" x-text="@js(__('Jimat :price')).replace(':price', rm(lineSaving(l)))"></div>
+                        <div class="sf-stockmax" x-show="left(l.product_id) <= 0" x-text="@js(__('Maksimum :count unit (baki stok)')).replace(':count', stockOf(l.product_id))"></div>
                         <div class="mt sf-note-show" x-show="l.note && !l.noteOpen">📝 <span x-text="l.note"></span></div>
                     </div>
                     <div class="sf-price" style="text-align:right" x-text="rm(l.price * l.qty - lineSaving(l))"></div>
@@ -188,7 +191,7 @@
                         <div class="sf-qty">
                             <button type="button" class="sf-qbtn" @click="decKey(l.key)" aria-label="{{ __('Kurang') }}">−</button>
                             <b x-text="l.qty"></b>
-                            <button type="button" class="sf-qbtn" @click="inc(l)" aria-label="{{ __('Tambah') }}">+</button>
+                            <button type="button" class="sf-qbtn" @click="inc(l)" :disabled="left(l.product_id) <= 0" aria-label="{{ __('Tambah') }}">+</button>
                         </div>
                         <div style="display:flex;gap:8px">
                             <button type="button" class="sf-notebtn" @click="toggleNote(l)" :aria-expanded="!!l.noteOpen"
@@ -379,11 +382,12 @@
                     </template>
                 </div>
 
+                <div class="sf-stockmax" x-show="picker.qty >= left(picker.p.id)" x-text="@js(__('Maksimum :count unit (baki stok)')).replace(':count', stockOf(picker.p.id))"></div>
                 <div class="sf-between" style="margin-top:12px">
                     <div class="sf-qty">
                         <button type="button" class="sf-qbtn" @click="picker.qty = Math.max(1, picker.qty - 1)" aria-label="{{ __('Kurang') }}">−</button>
                         <b x-text="picker.qty"></b>
-                        <button type="button" class="sf-qbtn" @click="picker.qty++" aria-label="{{ __('Tambah') }}">+</button>
+                        <button type="button" class="sf-qbtn" @click="picker.qty < left(picker.p.id) && picker.qty++" :disabled="picker.qty >= left(picker.p.id)" aria-label="{{ __('Tambah') }}">+</button>
                     </div>
                     <button type="button" class="btn" @click="confirmPicker()" x-text="@js(__('Tambah · :price')).replace(':price', rm(pickerTotal))"></button>
                 </div>
@@ -449,6 +453,7 @@ function pmwShop(cfg) {
                 const options = l.options || (l.variant_id ? [l.variant_id] : []);
                 return { ...l, options, key: this.key(l.product_id, options), note: l.note || '', noteOpen: false };
             });
+            this.fitStock();
             const saved = store.get('pmw_details');
             if (saved) Object.assign(this.d, saved, { remember: true });
             this.d.order_no = String(this.d.order_no || '').replace(/\D/g, '');
@@ -515,19 +520,42 @@ function pmwShop(cfg) {
         qtyOf(pid, opts) { const l = this.cart.find(l => l.key === this.key(pid, opts)); return l ? l.qty : 0; },
         qtyOfProduct(pid) { return this.cart.filter(l => l.product_id === pid).reduce((s, l) => s + l.qty, 0); },
 
+        // Had stok: variant berbeza bagi produk yang sama berkongsi stok (server semak semula semasa pesanan)
+        product(pid) { return Object.values(this.catalog).flat().find(p => p.id === pid) || null; },
+        stockOf(pid) { const p = this.product(pid); return p && p.stock !== null ? p.stock : Infinity; },
+        left(pid) { return this.stockOf(pid) - this.qtyOfProduct(pid); },
+        // Cart yang disimpan sebelum stok berkurang: turunkan kuantiti kepada baki stok
+        fitStock() {
+            const used = {};
+            let cut = false;
+            this.cart = this.cart.map(l => {
+                const stock = this.stockOf(l.product_id);
+                if (stock <= 0) return l; // habis terus: dimaklumkan semasa checkout
+                const qty = Math.min(l.qty, stock - (used[l.product_id] || 0));
+                used[l.product_id] = (used[l.product_id] || 0) + qty;
+                if (qty < l.qty) cut = true;
+                return { ...l, qty };
+            }).filter(l => l.qty > 0);
+            if (!cut) return;
+            store.set('pmw_cart_' + this.slug, this.cart);
+            this.flash(@js(__('Kuantiti dikurangkan ikut baki stok.')));
+        },
+
         // Harga seunit ikut kuantiti: kiraan sama seperti PricingService::applyTiers (server ialah rujukan akhir)
         tierQty(tiers, n) {
             const from = tiers[n].qty, next = tiers[n + 1];
             return !next ? from + '+' : (next.qty - 1 > from ? from + '–' + (next.qty - 1) : from);
         },
         unitSaving(pid, qty = this.qtyOfProduct(pid)) {
-            const p = Object.values(this.catalog).flat().find(p => p.id === pid);
+            const p = this.product(pid);
             const t = p ? p.tiers.filter(t => qty >= t.qty).pop() : null;
             return t ? p.price - t.price : 0;
         },
         lineSaving(l) { return this.unitSaving(l.product_id) * l.qty; },
 
         add(p, opts, qty = 1) {
+            qty = Math.min(qty, this.left(p.id));
+            if (qty <= 0) return;
             const options = (opts || []).map(o => o.id ?? o);
             const k = this.key(p.id, options);
             const l = this.cart.find(l => l.key === k);
@@ -541,7 +569,7 @@ function pmwShop(cfg) {
             this.flash(@js(__('Ditambah ke cart')));
             this.requote();
         },
-        inc(l) { l.qty++; this.requote(); },
+        inc(l) { if (this.left(l.product_id) <= 0) return; l.qty++; this.requote(); },
         decKey(k) {
             const l = this.cart.find(l => l.key === k);
             if (!l) return;

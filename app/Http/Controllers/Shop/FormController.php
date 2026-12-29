@@ -69,6 +69,8 @@ class FormController extends Controller
             'from_price' => ($p->effectivePrice() ?? 0) + $groups->where('required', true)
                 ->sum(fn ($g) => collect($g['options'])->where('available', true)->min('price') ?? 0),
             'sold_out' => $p->isSoldOut() || $blocked,
+            // Baki stok (null = tiada had): butang + berhenti pada jumlah ini
+            'stock' => $p->stock,
             'groups' => $groups,
         ];
     }
