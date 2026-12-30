@@ -97,7 +97,9 @@
                 <section>
                     <h2 class="sf-cat" :id="'cat-' + slugify(cat)" x-text="cat"></h2>
                     <template x-for="p in items" :key="p.id">
-                        <article class="sf-product">
+                        <article class="sf-product" :class="{ low: lowStock(p) }">
+                            {{-- Stok hampir habis: landing page pembelian produk sahaja --}}
+                            <template x-if="lowStock(p)"><span class="sf-low" x-text="@js(__('Tinggal :count unit!!')).replace(':count', p.stock)"></span></template>
                             <div class="sf-img">
                                 <template x-if="p.image"><img :src="p.image" :alt="p.name" loading="lazy"></template>
                                 {{-- Butang zoom: buka gambar produk dalam saiz besar --}}
@@ -523,6 +525,8 @@ function pmwShop(cfg) {
         // Had stok: variant berbeza bagi produk yang sama berkongsi stok (server semak semula semasa pesanan)
         product(pid) { return Object.values(this.catalog).flat().find(p => p.id === pid) || null; },
         stockOf(pid) { const p = this.product(pid); return p && p.stock !== null ? p.stock : Infinity; },
+        // Label "Tinggal X unit!!" bila baki 1–10 unit; tidak dipaparkan di landing page booking meja
+        lowStock(p) { return !this.bookingNotice && this.purposes.includes('purchase') && !p.sold_out && p.stock !== null && p.stock <= 10; },
         left(pid) { return this.stockOf(pid) - this.qtyOfProduct(pid); },
         // Cart yang disimpan sebelum stok berkurang: turunkan kuantiti kepada baki stok
         fitStock() {

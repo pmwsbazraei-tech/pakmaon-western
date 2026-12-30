@@ -357,6 +357,8 @@ body.sf{display:block;font-size:16px}
 .pe-tier{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pe-tier input{width:80px;padding-inline:9px}
 .sf-combo{width:fit-content;margin:4px 0;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700}
+.sf-product.low{position:relative;padding-top:34px}
+.sf-low{position:absolute;top:0;right:0;padding:4px 14px;border-radius:0 15px 0 14px;background:var(--accent);color:#fff;font-size:14px;font-weight:800;line-height:1.4}
 .sf-stockmax{margin-top:6px;font-size:13px;font-weight:700;color:var(--accent)}
 .sf-line .sf-calc{font-variant-numeric:tabular-nums;margin-top:2px}
 .sf-stack>*+*{margin-top:12px}
