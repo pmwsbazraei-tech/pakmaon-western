@@ -309,7 +309,7 @@ body.sf{display:block;font-size:16px}
 .sf-zoom-box figcaption{color:#fff;font-family:var(--font-head);font-weight:700;font-size:18px;text-align:center}
 .sf-zoom-close{position:absolute;top:10px;right:10px;z-index:1;width:40px;height:40px;border-radius:50%;border:0;background:#fff;color:#111;font-size:26px;line-height:1;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.4);display:grid;place-items:center;padding:0}
 .sf-product .btn.sm{min-height:40px;padding:6px 16px;font-size:16px}
-.sf-product h3{font-size:22px;font-weight:700;line-height:1.1;letter-spacing:.01em}
+.sf-product h3{text-transform:uppercase;font-size:22px;font-weight:700;line-height:1.1;letter-spacing:.01em}
 .sf-desc{color:var(--muted);font-size:14px;margin:4px 0 8px;white-space:pre-line}
 .sf-between{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .sf-price{font-family:var(--font-head);font-weight:700;font-size:20px;font-variant-numeric:tabular-nums lining-nums}
@@ -359,6 +359,8 @@ body.sf{display:block;font-size:16px}
 .sf-combo{width:fit-content;margin:4px 0;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700}
 .sf-product.low{position:relative;padding-top:34px}
 .sf-low{position:absolute;top:0;right:0;padding:4px 14px;border-radius:0 15px 0 14px;background:var(--accent);color:#fff;font-size:14px;font-weight:800;line-height:1.4}
+/* Nama produk sentiasa huruf besar di landing page; data asal di backend tidak diubah */
+.sf-line .nm,.sf-picker h2,.sf-zoom figcaption{text-transform:uppercase}
 .sf-stockmax{margin-top:6px;font-size:13px;font-weight:700;color:var(--accent)}
 .sf-line .sf-calc{font-variant-numeric:tabular-nums;margin-top:2px}
 .sf-stack>*+*{margin-top:12px}
