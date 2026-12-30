@@ -51,13 +51,26 @@
             <div class="sortbar" style="margin-bottom:6px">
                 <p class="hint" style="margin:0">{!! __('Variant di sini untuk rujukan sahaja. Buka/tutup pilihan variant di :link.', ['link' => '<a href="'.e(route('tempahan.variants')).'" wire:navigate style="text-decoration:underline">'.e(__('halaman Variant')).'</a>']) !!}</p>
                 <div class="foldall">
+                    <button type="button" class="btn sec sm" x-on:click="$dispatch('fe-cats-all', true)">{{ __('Buka semua kategori') }}</button>
+                    <button type="button" class="btn sec sm" x-on:click="$dispatch('fe-cats-all', false)">{{ __('Tutup semua kategori') }}</button>
                     <button type="button" class="btn sec sm" x-on:click="$dispatch('fe-variants-all', true)">{{ __('Buka semua variant') }}</button>
                     <button type="button" class="btn sec sm" x-on:click="$dispatch('fe-variants-all', false)">{{ __('Tutup semua variant') }}</button>
                 </div>
             </div>
             @error('productIds')<div class="auth-error" style="margin-bottom:8px">{{ $message }}</div>@enderror
             @forelse ($productGroups as $catName => $items)
-                <div class="fe-cat">{{ $catName }}</div>
+                {{-- Anak panah kategori: lipat/buka menu; keadaan diingat pada peranti ini. Menu yang dilipat kekal ditick. --}}
+                @php $foldKey = 'pmw_fe_cat_'.($form?->id ?? 'new').'_'.($items->first()->product_category_id ?? 0); @endphp
+                <div class="fe-catgroup" wire:key="fc-{{ $items->first()->product_category_id ?? 0 }}"
+                     x-data="{ copen: localStorage.getItem(@js($foldKey)) !== '0', ids: @js($items->pluck('id')->values()), get picked() { return ($wire.productIds || []).filter(id => this.ids.includes(Number(id))).length } }"
+                     x-init="$watch('copen', v => localStorage.setItem(@js($foldKey), v ? '1' : '0'))"
+                     x-on:fe-cats-all.window="copen = $event.detail">
+                <button type="button" class="fe-cat" x-on:click="copen = !copen" x-bind:aria-expanded="copen">
+                    <span class="chev" x-bind:class="{ 'shut': !copen }">▾</span>
+                    <span>{{ $catName }}</span>
+                    <span class="fe-catcount" x-text="@js(__(':count dipilih')).replace(':count', picked + '/' + ids.length)"></span>
+                </button>
+                <div x-show="copen" x-collapse.duration.150ms>
                 @foreach ($items as $p)
                     @php $hasVariants = $p->has_variants && $p->activeVariants->isNotEmpty(); @endphp
                     <div class="fe-prod" wire:key="fp-{{ $p->id }}" x-data="{ vopen: false }" x-on:fe-variants-all.window="vopen = $event.detail">
@@ -88,6 +101,8 @@
                         @endif
                     </div>
                 @endforeach
+                </div>
+                </div>
             @empty
                 <div class="empty">{{ __('Belum ada produk.') }}</div>
             @endforelse

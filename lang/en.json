@@ -658,5 +658,7 @@
     "Kosongkan \"hingga\" pada baris terakhir (terpakai untuk :qty unit ke atas), atau tambah baris seterusnya.": "Leave \"to\" empty on the last row (it applies to :qty units and above), or add another row.",
     "Maksimum :count unit (baki stok)": "Maximum :count units (stock left)",
     "Kuantiti dikurangkan ikut baki stok.": "Quantity reduced to the stock left.",
-    "Tinggal :count unit!!": "Only :count left!!"
+    "Tinggal :count unit!!": "Only :count left!!",
+    "Buka semua kategori": "Expand all categories",
+    "Tutup semua kategori": "Collapse all categories"
 }
